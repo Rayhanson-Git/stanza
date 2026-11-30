@@ -282,7 +282,7 @@ No other permission is needed. Stanza does not ask for your location, microphone
 
 ## Status and limits
 
-Version 0.4.9.
+Version 0.4.10.
 
 - **Not notarised.** Releases are signed with the project's own certificate, not an Apple developer identity, so the
   first time you open a downloaded copy macOS blocks it until you allow it (see [Install](#install)).

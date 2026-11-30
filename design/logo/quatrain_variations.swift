@@ -311,11 +311,11 @@ func writeIconset(to folder: String) {
     }
 }
 
-/// The menu-bar mark at 1x and 2x; the app marks it as a template so macOS tints it. 15 points tall, a little
-/// under the 18-point slot, so its three bars sit at the weight of the system icons beside it.
+/// The menu-bar mark at 1x and 2x; the app marks it as a template so macOS tints it. 12.75 points tall (15 less
+/// 15%, in 0.4.10), well under the 18-point slot, so it sits lighter than the system icons beside it.
 @MainActor
 func writeMenuBarGlyph(to folder: String) {
-    let height: CGFloat = 15
+    let height: CGFloat = 12.75
     write(MenuBarGlyph(height: height), to: "\(folder)/StanzaMenuBar.png")
     write(MenuBarGlyph(height: height), to: "\(folder)/StanzaMenuBar@2x.png", scale: 2)
 }

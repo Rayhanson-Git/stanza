@@ -2,6 +2,10 @@
 
 Each release's notes. `scripts/release.sh` copies the section for the version it builds into the GitHub release and into the update window.
 
+## 0.4.10
+
+- The menu bar icon is 15% smaller, so it sits more quietly beside the system icons.
+
 ## 0.4.9
 
 - **What's New** now pops up in the middle of the window, so it is hard to miss; close it with OK. The 0.4.8 notes below are shown again for anyone who missed them in the small panel.
