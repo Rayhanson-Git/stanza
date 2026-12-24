@@ -13,15 +13,19 @@ struct AlbumBackdropView: View {
 
     var body: some View {
         ZStack {
-            ZStack {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .opacity(0.42)
-                    .id(trackID)
-                    .transition(.opacity)
-            }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: trackID)
+            // Constrain the fill-scaled image via an overlay on Color.clear so it never expands
+            // the enclosing ZStack and shifts the fog gradients or center vignette off-screen.
+            Color.clear
+                .overlay {
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .opacity(0.42)
+                        .id(trackID)
+                        .transition(.opacity)
+                }
+                .clipped()
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: trackID)
 
             // Subtle dark scrim keeps bright album covers from washing out white lyrics.
             Color.black.opacity(0.18)

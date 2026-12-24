@@ -73,6 +73,41 @@ func runSelfCheck() {
     let accent = artwork.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(AccentExtractor.accent(of:))
     check((accent?.redComponent ?? 0) > 0.7 && (accent?.greenComponent ?? 1) < 0.3, "accent prefers the vivid colour over the larger grey area")
 
+    // Blurred backdrop generation: downscales preserving aspect ratio, never upscales, blurs sharp edges, keeps opaque edges.
+    func solidSplitImage(width: Int, height: Int) -> CGImage? {
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+        ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        ctx.fill(CGRect(x: width / 2, y: 0, width: width - width / 2, height: height))
+        return ctx.makeImage()
+    }
+    func pixel(of image: CGImage, x: Int, y: Int) -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8)? {
+        guard let data = image.dataProvider?.data, let ptr = CFDataGetBytePtr(data) else { return nil }
+        let bpp = image.bitsPerPixel / 8
+        let offset = y * image.bytesPerRow + x * bpp
+        return (ptr[offset], ptr[offset + 1], ptr[offset + 2], ptr[offset + 3])
+    }
+    if let large = solidSplitImage(width: 600, height: 300),
+       let blurredLarge = ArtworkColorSync.makeBlurredBackdrop(from: large) {
+        check(blurredLarge.width == ArtworkColorSync.backdropMaxDimension && blurredLarge.height == 128,
+              "backdrop: large image downscales preserving aspect ratio to max \(ArtworkColorSync.backdropMaxDimension)px")
+    } else {
+        check(false, "backdrop: failed to generate blurred backdrop for 600x300 input")
+    }
+    if let small = solidSplitImage(width: 64, height: 64),
+       let blurredSmall = ArtworkColorSync.makeBlurredBackdrop(from: small, radius: 12) {
+        check(blurredSmall.width == 64 && blurredSmall.height == 64, "backdrop: small image is not upscaled")
+        let boundary = pixel(of: blurredSmall, x: 32, y: 32)
+        let corner = pixel(of: blurredSmall, x: 0, y: 0)
+        check((boundary?.r ?? 0) > 40 && (boundary?.b ?? 0) > 40, "backdrop: Gaussian blur blends across a sharp boundary")
+        check((corner?.a ?? 0) == 255, "backdrop: clampedToExtent keeps edge pixels opaque")
+    } else {
+        check(false, "backdrop: failed to generate blurred backdrop for 64x64 input")
+    }
+
     // Word pictures
     check(WordVisuals.key("Burnin'") == "burnin" && WordVisuals.variants("burning").contains("burn") && WordVisuals.variants("eyes").contains("eye")
           && WordVisuals.variants("stopped").contains("stop"), "word stems")
