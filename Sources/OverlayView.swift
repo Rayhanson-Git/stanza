@@ -243,7 +243,9 @@ struct LyricOverlayView: View {
         GeometryReader { geometry in
             ZStack {
                 if settings.albumBackdrop && presence.locked, let backdrop = artwork.blurredBackdrop {
-                    AlbumBackdropView(image: backdrop, track: artwork.backdropTrack, reduceMotion: settings.reduceMotion)
+                    AlbumBackdropView(image: backdrop, track: artwork.backdropTrack,
+                                      palette: artwork.palette, reduceMotion: settings.reduceMotion,
+                                      isPaused: presence.idle)
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                 }
