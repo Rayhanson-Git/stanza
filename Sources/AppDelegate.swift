@@ -67,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.applyPresence()
             self?.refreshScreenAwake()
         }
+        presence.locked = isLocked
         overlays.rebuild(locked: isLocked)
 
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -108,6 +109,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// over their own previews. Never on the lock screen, where the window cannot be seen anyway.
     private func applyPresence() {
         let locked = isLocked
+        if presence.locked != locked { presence.locked = locked }
         let yielding = locked ? nil : gallery.display
         let displays = Set([yielding].compactMap { $0 })
         if presence.yielding != displays { presence.yielding = displays }
@@ -165,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Keep Screen Awake", #selector(toggleKeepAwake)))
         menu.addItem(item("Show When Unlocked", #selector(toggleShowWhenUnlocked)))
+        menu.addItem(item("Album Cover Backdrop", #selector(toggleAlbumBackdrop)))
         menu.addItem(.separator())
 
         // Where the lyrics sit and how big the whole style is, together in one place.
@@ -228,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             switch menuItem.action {
             case #selector(toggleKeepAwake): menuItem.state = settings.keepScreenAwake ? .on : .off
             case #selector(toggleShowWhenUnlocked): menuItem.state = settings.showWhenUnlocked ? .on : .off
+            case #selector(toggleAlbumBackdrop): menuItem.state = settings.albumBackdrop ? .on : .off
             case #selector(toggleMoveLyrics): menuItem.state = placement.isActive ? .on : .off
             case #selector(resetLyricsPosition): menuItem.isEnabled = settings.lyricOffset != .zero
             case #selector(runUpdater):
@@ -321,6 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func resetLyricsPosition() { placement.reset() }
     @objc private func toggleKeepAwake() { settings.keepScreenAwake.toggle() }
     @objc private func toggleShowWhenUnlocked() { settings.showWhenUnlocked.toggle() }
+    @objc private func toggleAlbumBackdrop() { settings.albumBackdrop.toggle() }
 
     @objc private func resetTextScale() {
         settings.textScale = 1

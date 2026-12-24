@@ -69,7 +69,7 @@ final class AppSettings: ObservableObject {
     private enum Key {
         static let style = "lyricStyle", font = "lyricFont", textScale = "textScale", syncOffset = "syncOffset"
         static let autoSyncColors = "autoSyncColors", keepScreenAwake = "keepScreenAwake"
-        static let showWhenUnlocked = "showWhenUnlocked", disabledDisplays = "disabledDisplays"
+        static let showWhenUnlocked = "showWhenUnlocked", albumBackdrop = "albumBackdrop", disabledDisplays = "disabledDisplays"
         static let mapIn3D = "mapIn3D", mapFillsDisplay = "mapFillsDisplay"
         static let pinnedStyles = "pinnedStyles", onboardingDone = "onboardingDone"
         static let lyricOffsetX = "lyricOffsetX", lyricOffsetY = "lyricOffsetY"
@@ -85,6 +85,7 @@ final class AppSettings: ObservableObject {
     @Published var syncOffset: Double { didSet { defaults.set(syncOffset, forKey: Key.syncOffset) } }
     @Published var keepScreenAwake: Bool { didSet { defaults.set(keepScreenAwake, forKey: Key.keepScreenAwake) } }
     @Published var showWhenUnlocked: Bool { didSet { defaults.set(showWhenUnlocked, forKey: Key.showWhenUnlocked) } }
+    @Published var albumBackdrop: Bool { didSet { defaults.set(albumBackdrop, forKey: Key.albumBackdrop) } }
     /// Map style: tilt the city in 3D, or look straight down.
     @Published var mapIn3D: Bool { didSet { defaults.set(mapIn3D, forKey: Key.mapIn3D) } }
     /// Map style: make the whole display the map, or keep it a rounded window.
@@ -143,6 +144,7 @@ final class AppSettings: ObservableObject {
         syncOffset = clamped(Key.syncOffset, Self.syncOffsetRange, default: 0)
         keepScreenAwake = bool(Key.keepScreenAwake, default: true)
         showWhenUnlocked = bool(Key.showWhenUnlocked, default: true)
+        albumBackdrop = bool(Key.albumBackdrop, default: true)
         mapIn3D = bool(Key.mapIn3D, default: true)
         mapFillsDisplay = bool(Key.mapFillsDisplay, default: false)
         autoSyncColors = bool(Key.autoSyncColors, default: false)

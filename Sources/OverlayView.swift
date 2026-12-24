@@ -194,6 +194,8 @@ final class OverlayPresence: ObservableObject {
     @Published var yielding: Set<UInt32> = []
     /// Nothing has played for a while, so the lyrics are put away instead of hanging on the paused line.
     @Published var idle = false
+    /// Whether the Mac is currently on the lock screen.
+    @Published var locked = false
 }
 
 /// One frame of a style, placed in the lyric band of a screen-sized canvas. The live overlay and the
@@ -238,12 +240,19 @@ struct LyricOverlayView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // Redrawing every frame is only needed while lyrics are moving and can be seen; otherwise the overlay costs nothing.
-            TimelineView(.animation(paused: engine.lyrics == nil || !monitor.isPlaying || isYielding || presence.idle)) { timeline in
-                LyricStage(style: settings.style, lyrics: engine.lyrics, position: engine.position(at: timeline.date),
-                           clock: timeline.date.timeIntervalSinceReferenceDate, size: geometry.size, settings: settings,
-                           trackTitle: monitor.track?.title ?? "", trackArtist: monitor.track?.artist ?? "",
-                           artworkPalette: artwork.palette, offset: settings.lyricOffset(for: settings.style))
+            ZStack {
+                if settings.albumBackdrop && presence.locked, let backdrop = artwork.blurredBackdrop {
+                    AlbumBackdropView(image: backdrop, track: artwork.backdropTrack, reduceMotion: settings.reduceMotion)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                }
+                // Redrawing every frame is only needed while lyrics are moving and can be seen; otherwise the overlay costs nothing.
+                TimelineView(.animation(paused: engine.lyrics == nil || !monitor.isPlaying || isYielding || presence.idle)) { timeline in
+                    LyricStage(style: settings.style, lyrics: engine.lyrics, position: engine.position(at: timeline.date),
+                               clock: timeline.date.timeIntervalSinceReferenceDate, size: geometry.size, settings: settings,
+                               trackTitle: monitor.track?.title ?? "", trackArtist: monitor.track?.artist ?? "",
+                               artworkPalette: artwork.palette, offset: settings.lyricOffset(for: settings.style))
+                }
             }
         }
         .ignoresSafeArea()

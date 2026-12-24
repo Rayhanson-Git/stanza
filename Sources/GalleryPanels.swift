@@ -114,6 +114,8 @@ struct LockScreenPanel: View {
                           isOn: $settings.showWhenUnlocked)
             SettingSwitch(title: "Stop the screen sleeping", detail: "Only while a song is playing.",
                           isOn: $settings.keepScreenAwake)
+            SettingSwitch(title: "Album Cover Backdrop", detail: "Blurred, foggy album art behind lock-screen lyrics.",
+                          isOn: $settings.albumBackdrop)
             PanelRule()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Displays").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))
