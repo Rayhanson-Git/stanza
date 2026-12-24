@@ -161,7 +161,10 @@ struct LockScreenPanel: View {
                             .font(.system(size: 11, weight: .medium).monospacedDigit())
                             .foregroundStyle(.white.opacity(0.55))
                     }
-                    Slider(value: $settings.backdropOpacity, in: AppSettings.backdropOpacityRange)
+                    Slider(value: $settings.backdropOpacity, in: AppSettings.backdropOpacityRange) { Text("Cover visibility") }
+                        .adjustsWithScroll($settings.backdropOpacity, in: AppSettings.backdropOpacityRange)
+                        .labelsHidden()
+                        .tint(.white)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -171,7 +174,10 @@ struct LockScreenPanel: View {
                             .font(.system(size: 11, weight: .medium).monospacedDigit())
                             .foregroundStyle(.white.opacity(0.55))
                     }
-                    Slider(value: $settings.backdropBlur, in: AppSettings.backdropBlurRange)
+                    Slider(value: $settings.backdropBlur, in: AppSettings.backdropBlurRange) { Text("Cover blur") }
+                        .adjustsWithScroll($settings.backdropBlur, in: AppSettings.backdropBlurRange)
+                        .labelsHidden()
+                        .tint(.white)
                 }
             }
             .opacity(settings.albumBackdrop ? 1 : 0.4)

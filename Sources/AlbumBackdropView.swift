@@ -29,99 +29,120 @@ struct AlbumBackdropView: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion || isPaused)) { timeline in
-            let now = timeline.date
-            let t = reduceMotion ? 0 : now.timeIntervalSinceReferenceDate
-            GeometryReader { proxy in
-                let size = proxy.size
-                let colors = orbColors
-                let coverAlpha = min(max(opacity, 0), 1)
-                let edgeBlur = max(14, blurRadius + 14)
+        GeometryReader { proxy in
+            let size = proxy.size
+            let colors = orbColors
+            let coverAlpha = min(max(opacity, 0), 1)
+            let edgeBlur = max(14, blurRadius + 14)
 
-                ZStack {
-                    // Solid dark base scaled with cover visibility so nothing peeks through at the top or bottom.
-                    Color.black.opacity(coverAlpha * 0.96)
+            ZStack {
+                // Solid dark base scaled with cover visibility so nothing peeks through at the top or bottom.
+                Color.black.opacity(coverAlpha * 0.96)
 
-                    // Full-bleed album cover covering edge-to-edge (including top notch and bottom login area).
-                    Color.clear
-                        .overlay {
-                            Image(nsImage: image)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .blur(radius: blurRadius)
-                                .saturation(1.06)
-                                .contrast(1.04)
-                                .opacity(coverAlpha)
-                                .id(trackID)
-                                .transition(.opacity)
-                        }
-                        .clipped()
-                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.65), value: trackID)
+                // Full-bleed album cover covering edge-to-edge (including top notch and bottom login area).
+                // opaque: true clamps edges inside SwiftUI's blur so outer borders never feather to black.
+                Color.clear
+                    .overlay {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .blur(radius: blurRadius, opaque: true)
+                            .saturation(1.06)
+                            .contrast(1.04)
+                            .opacity(coverAlpha)
+                            .id(trackID)
+                            .transition(.opacity)
+                    }
+                    .clipped()
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.65), value: trackID)
 
-                    // Extra fully blurred cover veil over the top notch strip and bottom login area.
-                    Color.clear
-                        .overlay {
-                            Image(nsImage: image)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                                .blur(radius: edgeBlur)
-                                .saturation(1.02)
-                                .opacity(coverAlpha)
-                        }
-                        .mask(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .white, location: 0.0),
-                                    .init(color: .white.opacity(0.85), location: 0.09),
-                                    .init(color: .clear, location: 0.22),
-                                    .init(color: .clear, location: 0.72),
-                                    .init(color: .white.opacity(0.90), location: 0.86),
-                                    .init(color: .white, location: 1.0)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
+                // Extra fully blurred cover veil over the top notch strip and bottom login area.
+                Color.clear
+                    .overlay {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .blur(radius: edgeBlur, opaque: true)
+                            .saturation(1.02)
+                            .opacity(coverAlpha)
+                            .id(trackID)
+                            .transition(.opacity)
+                    }
+                    .mask(
+                        LinearGradient(
+                            stops: [
+                                .init(color: .white, location: 0.0),
+                                .init(color: .white.opacity(0.85), location: 0.09),
+                                .init(color: .clear, location: 0.22),
+                                .init(color: .clear, location: 0.72),
+                                .init(color: .white.opacity(0.90), location: 0.86),
+                                .init(color: .white, location: 1.0)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
                         )
-                        .clipped()
-
-                    // Soft dark atmospheric gradient keeps top notch and bottom area completely hidden and calm.
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black.opacity(0.36 * coverAlpha), location: 0.0),
-                            .init(color: .clear, location: 0.16),
-                            .init(color: .clear, location: 0.70),
-                            .init(color: .black.opacity(0.52 * coverAlpha), location: 1.0)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
                     )
+                    .clipped()
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.65), value: trackID)
 
-                    // Soft glowing spotlight orb tinted from the album palette, drifting gently behind lyrics.
-                    liquidOrb(size: size, time: t, colors: colors)
-                        .opacity(max(0.28, coverAlpha))
+                // Soft dark atmospheric gradient keeps top notch and bottom area completely hidden and calm.
+                LinearGradient(
+                    stops: [
+                        .init(color: .black.opacity(0.36 * coverAlpha), location: 0.0),
+                        .init(color: .clear, location: 0.16),
+                        .init(color: .clear, location: 0.70),
+                        .init(color: .black.opacity(0.52 * coverAlpha), location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
 
-                    // Gentle edge vignette keeps white lyrics crisp without hiding the album cover.
-                    RadialGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.44),
-                            .init(color: .black.opacity(0.34 * max(0.3, coverAlpha)), location: 1.0)
-                        ],
-                        center: .center,
-                        startRadius: min(size.width, size.height) * 0.16,
-                        endRadius: max(size.width, size.height) * 0.78
-                    )
-
-                    // Real-time device-synced clock using the style chosen in the Clock panel.
-                    LockClockView(style: clockStyle, date: now, palette: palette)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .padding(.top, max(42, size.height * 0.068))
+                // Soft glowing spotlight orb tinted from the album palette, drifting gently behind lyrics.
+                // Scaled by coverAlpha so 0% Cover visibility clears the orb completely.
+                if coverAlpha > 0.001 {
+                    TimelineView(.animation(paused: reduceMotion || isPaused)) { timeline in
+                        let t = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
+                        liquidOrb(size: size, time: t, colors: colors)
+                    }
+                    .opacity(coverAlpha)
                 }
-                .frame(width: size.width, height: size.height)
-                .clipped()
+
+                // Gentle edge vignette keeps white lyrics crisp without hiding the album cover.
+                RadialGradient(
+                    stops: [
+                        .init(color: .clear, location: 0.44),
+                        .init(color: .black.opacity(0.34 * coverAlpha), location: 1.0)
+                    ],
+                    center: .center,
+                    startRadius: min(size.width, size.height) * 0.16,
+                    endRadius: max(size.width, size.height) * 0.78
+                )
+
+                // Real-time clock runs on its own 1 s schedule so Reduce Motion pauses only the orb, never the time.
+                clockLayer(height: size.height)
             }
+            .frame(width: size.width, height: size.height)
+            .clipped()
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private func clockLayer(height: CGFloat) -> some View {
+        let topPadding = max(42, height * 0.068)
+        if isPaused {
+            LockClockView(style: clockStyle, date: Date(), palette: palette)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, topPadding)
+        } else {
+            let nextSecond = Date(timeIntervalSinceReferenceDate: floor(Date().timeIntervalSinceReferenceDate) + 1.01)
+            TimelineView(.periodic(from: nextSecond, by: 1.0)) { timeline in
+                LockClockView(style: clockStyle, date: timeline.date, palette: palette)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, topPadding)
+            }
+        }
     }
 
     private func liquidOrb(size: CGSize, time t: Double, colors: [Color]) -> some View {

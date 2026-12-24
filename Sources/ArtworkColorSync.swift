@@ -170,8 +170,8 @@ final class ArtworkColorSync: ObservableObject {
         self.palette = palette
         if includedBackdrop && settings.albumBackdrop {
             loadedBackdropTrack = track
-            if let backdrop {
-                blurredBackdrop = NSImage(cgImage: backdrop, size: NSSize(width: backdrop.width, height: backdrop.height))
+            if let primary = backdrop ?? rawBackdrop {
+                blurredBackdrop = NSImage(cgImage: primary, size: NSSize(width: primary.width, height: primary.height))
                 if let rawBackdrop {
                     self.rawBackdrop = NSImage(cgImage: rawBackdrop, size: NSSize(width: rawBackdrop.width, height: rawBackdrop.height))
                 } else {
@@ -203,19 +203,12 @@ final class ArtworkColorSync: ObservableObject {
     static func makeBlurredBackdrop(from image: CGImage,
                                     maxDimension: Int = backdropMaxDimension,
                                     radius: Double = backdropBlurRadius) -> CGImage? {
-        let sourceWidth = image.width, sourceHeight = image.height
-        guard sourceWidth > 0, sourceHeight > 0 else { return nil }
-        let longest = CGFloat(max(sourceWidth, sourceHeight))
-        let scale = min(1, CGFloat(maxDimension) / longest)
-        let width = max(1, Int((CGFloat(sourceWidth) * scale).rounded()))
-        let height = max(1, Int((CGFloat(sourceHeight) * scale).rounded()))
-        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let scaled = context.makeImage() else { return nil }
-        let input = CIImage(cgImage: scaled)
+        guard let scaled = downscale(image, maxDimension: maxDimension) else { return nil }
+        return applyClampedBlur(to: scaled, radius: radius)
+    }
+
+    private static func applyClampedBlur(to image: CGImage, radius: Double) -> CGImage? {
+        let input = CIImage(cgImage: image)
         let extent = input.extent
         let blurred = input.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
@@ -243,9 +236,7 @@ final class ArtworkColorSync: ObservableObject {
         let accent = image.flatMap(AccentExtractor.accent(of:))
         let palette = image.flatMap(AccentExtractor.palette(of:))
         let raw = wantBackdrop ? image.flatMap { downscale($0, maxDimension: softBackdropMaxDimension) } : nil
-        let backdrop = wantBackdrop ? image.flatMap {
-            makeBlurredBackdrop(from: $0, maxDimension: softBackdropMaxDimension, radius: softBackdropBlurRadius)
-        } : nil
+        let backdrop = raw.flatMap { applyClampedBlur(to: $0, radius: softBackdropBlurRadius) }
         return (accent, palette, backdrop, raw)
     }
 

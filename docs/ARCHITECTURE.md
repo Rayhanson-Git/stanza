@@ -263,17 +263,19 @@ update is most likely to break.
 except on the display where the Stanza window is in use, so lyrics never play on top of their own previews. While
 music plays and lyrics can be seen, `ScreenAwake` holds a power assertion so the display does not sleep (if **Keep
 Screen Awake** is on). `LockMonitor` learns about locking from distributed notifications, with a once-a-second poll
-as a safety net. On the lock screen only, `OverlayController` also places a separate 56 × 56 pt interactive window
-at the bottom-right corner (`toggleWindows`, level `Self.level + 1`, `ignoresMouseEvents = false`) holding
-`BackdropToggleButton`, which displays the current song's sharp album cover and toggles `presence.lockScreenHidden`
-to hide or show the lyrics, blur, backdrop and clock together.
+as a safety net. On the lock screen only (and hidden whenever playback is idle or the display is yielding),
+`OverlayController` also places a separate 56 × 56 pt interactive window at the bottom-right corner (`toggleWindows`,
+level `Self.level + 1`, `ignoresMouseEvents = false`, accepting first mouse click) holding `BackdropToggleButton`,
+which displays the current song's sharp album cover and toggles `presence.lockScreenHidden` to hide or show the
+lyrics, blur, backdrop and clock together.
 
 **Costing nothing when idle.** The overlay view's lyrics `TimelineView(.animation)` is paused when there are no
 lyrics, nothing is playing, the window has the display, music has stopped (after `idleDelay = 0.4 s`, when the whole
-overlay fades away), or the overlay is hidden via `presence.lockScreenHidden` on the lock screen. `AlbumBackdropView`
-also pauses its animation timeline in those same idle/hidden states or when Reduce Motion is enabled. A paused
-timeline does not redraw. Starting playback clears both `presence.idle` and `presence.lockScreenHidden` so the
-display turns back on automatically.
+overlay fades away and `toggleWindows` order out), or the overlay is hidden via `presence.lockScreenHidden` on the
+lock screen. `AlbumBackdropView` keeps the static blurred cover outside its animation timeline, pauses its glowing
+orb when idle, hidden or under Reduce Motion, and ticks `LockClockView` on its own 1 s periodic timeline while
+active so the clock never freezes when Reduce Motion is enabled. Starting playback clears both `presence.idle` and
+`presence.lockScreenHidden` so the display turns back on automatically.
 
 ## The per-frame render pipeline
 
@@ -536,7 +538,8 @@ The per-song nudge, the album-cover colours, the tile stills and all map picture
 
 The self-check (`SelfCheck.swift`, `GallerySelfCheck.swift` and checks inside several styles) is a set of
 assert-style tests of the pure logic: parsing, matching, timing, the timeline, duets, colours, blurred backdrop
-downscaling/blur/opacity, the 10 clock styles and Clock panel wiring, supersonic speed-line thresholds, word pictures,
+downscaling/blur/opacity, the 10 clock styles, 12h/24h formatting and Clock panel wiring, lock-screen toggle
+visibility rules, supersonic speed-line thresholds and continuous particle progress, word pictures,
 script detection, the menu's style groups, gap dimming, the moved-lyrics clamp, and layout rules of Web, Messages,
 Notifications, Map, Money, Calendar and Voice Memo. There are no UI tests.
 

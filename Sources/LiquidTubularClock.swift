@@ -8,8 +8,8 @@ struct LiquidTubularClockView: View {
     var compact = false
 
     var body: some View {
-        let timeString = Self.timeString(date)
-        let dateString = Self.shortDate.string(from: date)
+        let timeString = LockClockFormat.timeString(date)
+        let dateString = LockClockFormat.shortDate.string(from: date)
         let digitHeight: CGFloat = compact ? 20 : 108
         let aspect: CGFloat = 0.56
         let digitWidth = digitHeight * aspect
@@ -224,24 +224,4 @@ struct LiquidTubularClockView: View {
         }
         return p
     }
-
-    // MARK: Formatting (respects Mac's 12h/24h setting)
-
-    private static let uses24Hour: Bool = {
-        let pattern = DateFormatter.dateFormat(fromTemplate: "j:mm", options: 0, locale: .autoupdatingCurrent) ?? "h:mm"
-        return pattern.contains("H") || pattern.contains("k")
-    }()
-
-    private static func timeString(_ date: Date) -> String {
-        let calendar = Calendar.current
-        let rawHour = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
-        let displayHour = uses24Hour ? rawHour : (rawHour % 12 == 0 ? 12 : rawHour % 12)
-        let hourText = uses24Hour ? String(format: "%02d", displayHour) : "\(displayHour)"
-        return "\(hourText):\(String(format: "%02d", minute))"
-    }
-
-    private static let shortDate: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "EEE d MMM"; return f
-    }()
 }

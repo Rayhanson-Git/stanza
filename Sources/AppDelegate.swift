@@ -74,6 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.refreshScreenAwake()
         }
         presence.locked = isLocked
+        overlays.isIdle = presence.idle
         overlays.rebuild(locked: isLocked)
 
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -90,6 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .store(in: &observers)
         monitor.$isPlaying.removeDuplicates().receive(on: DispatchQueue.main)
             .sink { [weak self] playing in self?.playingChanged(playing) }
+            .store(in: &observers)
+        presence.$idle.removeDuplicates().receive(on: DispatchQueue.main)
+            .sink { [weak self] idle in
+                guard let self else { return }
+                overlays.isIdle = idle
+                overlays.applyVisibility(locked: isLocked)
+            }
             .store(in: &observers)
         monitor.$isPlaying.combineLatest(settings.$keepScreenAwake, settings.$showWhenUnlocked).receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshScreenAwake() }

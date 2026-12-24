@@ -89,7 +89,7 @@ shell that changes shape (`PlayerDock` in `PlayerPanel.swift`), not two views sw
 
 ### 5. Quiet until needed (progressive disclosure)
 
-The window gives the whole top of the frame to the preview. The four lyric settings sit in one slim pill at the
+The window gives the whole top of the frame to the preview. The five lyric settings sit in one slim pill at the
 bottom; the two players sit in a narrow vertical pill under the gear and show their names only when pointed at;
 each panel appears only when asked for and one at a time. The menu-bar menu lists only your Favourites once you have
 some, so it stays short however many styles there are. Each layer of detail is one gesture away, and none of it is

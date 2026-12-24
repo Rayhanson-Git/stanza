@@ -121,14 +121,36 @@ func runSelfCheck() {
     check(LockClockStyle.allCases.count == 10, "clock: exposes exactly 10 digital lock-screen clock styles")
     check(GalleryMenu.lyricSettings.contains(.clock) && Diagnostics.galleryViews.contains("clock"),
           "clock: exposed in bottom settings bar and --render-gallery views")
+    check(LockClockFormat.timeString(hour: 0, minute: 5, use24Hour: false) == "12:05"
+          && LockClockFormat.timeString(hour: 0, minute: 5, use24Hour: true) == "00:05"
+          && LockClockFormat.timeString(hour: 12, minute: 30, use24Hour: false) == "12:30"
+          && LockClockFormat.timeString(hour: 13, minute: 7, use24Hour: false) == "1:07"
+          && LockClockFormat.timeString(hour: 13, minute: 7, use24Hour: true) == "13:07",
+          "clock: 12h and 24h midnight/noon/afternoon formatting is exact")
+    check(OverlayController.shouldShowToggle(locked: true, idle: false, yielding: false)
+          && !OverlayController.shouldShowToggle(locked: false, idle: false, yielding: false)
+          && !OverlayController.shouldShowToggle(locked: true, idle: true, yielding: false)
+          && !OverlayController.shouldShowToggle(locked: true, idle: false, yielding: true),
+          "overlay: lock-screen toggle button shows only when locked, active, and not yielding")
     let slowWords = (0..<4).map { TimedWord(text: "slow\($0)", start: Double($0) * 0.8, end: Double($0) * 0.8 + 0.6, line: 0) }
+    let midWords = (0..<14).map { TimedWord(text: "mid\($0)", start: Double($0) * 0.22, end: Double($0) * 0.22 + 0.2, line: 0) }
     let fastWords = (0..<24).map { TimedWord(text: "fast\($0)", start: Double($0) * 0.14, end: Double($0) * 0.14 + 0.12, line: 0) }
     check(SupersonicSpeed.intensity(in: nil, at: 0) == 0,
           "supersonic: missing lyrics keep airflow intensity at zero")
     check(SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: slowWords), at: 1.5) == 0,
           "supersonic: slow lyrics keep airflow intensity at zero")
+    let midIntensity = SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: midWords), at: 1.5)
+    check(midIntensity > 0 && midIntensity < 1,
+          "supersonic: moderate-fast lyrics ramp smoothly between 0 and 1")
     check(SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: fastWords), at: 1.6) == 1,
           "supersonic: rapid lyrics trigger full supersonic airflow intensity")
+    let negProgress = SupersonicLinesView.particleProgress(clock: -12.3, phase: 0.1, speed: 0.4)
+    check(negProgress >= 0 && negProgress < 1,
+          "supersonic: particle progress stays normalized in [0, 1) even for negative clock values")
+    let pA = SupersonicLinesView.particleProgress(clock: 819_832_000.0, phase: 0.37, speed: 0.4)
+    let pB = SupersonicLinesView.particleProgress(clock: 819_832_000.016, phase: 0.37, speed: 0.4)
+    check(abs(pB - pA - 0.0064) < 0.0005,
+          "supersonic: particle progress advances continuously at live wall-clock timestamps")
 
     // Word pictures
     check(WordVisuals.key("Burnin'") == "burnin" && WordVisuals.variants("burning").contains("burn") && WordVisuals.variants("eyes").contains("eye")

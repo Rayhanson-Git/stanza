@@ -106,35 +106,46 @@ struct LockClockView: View {
 
     // 4. Liquid Glass Outline (transparent frosted glass rim stencil)
     private func glassOutline(scale: CGFloat) -> some View {
-        let time = Self.timeString(date)
+        let time = LockClockFormat.timeString(date)
         let font = Font.system(size: 94 * scale, weight: .bold, design: .rounded)
-        let edge = max(0.7, 1.5 * scale)
+        let edge = compact ? 0.7 : 2.0
         return VStack(spacing: 2 * scale) {
             if !compact {
-                Text(Self.shortDate.string(from: date))
+                Text(LockClockFormat.shortDate.string(from: date))
                     .font(.system(size: 19 * scale, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white.opacity(0.88))
                     .shadow(color: .black.opacity(0.26), radius: 8, y: 2)
             }
             ZStack {
-                ForEach(0..<8, id: \.self) { index in
-                    let angle = Double(index) * (.pi / 4.0)
+                // Punch the un-offset glyph out of the 8 offset copies so the interior stays genuinely hollow.
+                ZStack {
+                    ForEach(0..<8, id: \.self) { index in
+                        let angle = Double(index) * (.pi / 4.0)
+                        Text(time)
+                            .font(font).monospacedDigit().tracking(-1.5 * scale)
+                            .foregroundStyle(.white)
+                            .offset(x: CGFloat(cos(angle)) * edge, y: CGFloat(sin(angle)) * edge)
+                    }
                     Text(time)
                         .font(font).monospacedDigit().tracking(-1.5 * scale)
-                        .foregroundStyle(.white.opacity(0.76))
-                        .offset(x: CGFloat(cos(angle)) * edge, y: CGFloat(sin(angle)) * edge)
+                        .foregroundStyle(.black)
+                        .blendMode(.destinationOut)
                 }
+                .compositingGroup()
+                .opacity(0.92)
+
+                // Subtle frosted sheen inside the punched-out silhouette.
                 Text(time)
                     .font(font).monospacedDigit().tracking(-1.5 * scale)
                     .foregroundStyle(
                         LinearGradient(
-                            colors: [.white.opacity(0.18), .white.opacity(0.06)],
+                            colors: [.white.opacity(0.18), .white.opacity(0.05)],
                             startPoint: .top, endPoint: .bottom
                         )
                     )
             }
             .shadow(color: .white.opacity(0.22), radius: 6 * scale)
-            .shadow(color: .black.opacity(0.20), radius: 10 * scale, y: 3 * scale)
+            .shadow(color: .black.opacity(0.26), radius: 10 * scale, y: 3 * scale)
         }
     }
 
@@ -314,35 +325,54 @@ struct LockClockView: View {
         }
     }
 
-    // MARK: Formatting (respects Mac's 12h/24h setting)
+    // MARK: Formatting (shared with LiquidTubularClockView)
 
-    private static let uses24Hour: Bool = {
-        let pattern = DateFormatter.dateFormat(fromTemplate: "j:mm", options: 0, locale: .autoupdatingCurrent) ?? "h:mm"
+    private static func hourMinute(_ date: Date) -> (String, String) { LockClockFormat.hourMinute(date) }
+    private static func timeString(_ date: Date) -> String { LockClockFormat.timeString(date) }
+    private static var shortDate: DateFormatter { LockClockFormat.shortDate }
+    private static var fullDate: DateFormatter { LockClockFormat.fullDate }
+    private static var isoDate: DateFormatter { LockClockFormat.isoDate }
+}
+
+/// Shared clock formatting helper. Reads `uses24Hour` dynamically so toggling macOS's 12h/24h
+/// setting takes effect immediately without restarting Stanza.
+enum LockClockFormat {
+    static func uses24Hour(locale: Locale = .autoupdatingCurrent) -> Bool {
+        let pattern = DateFormatter.dateFormat(fromTemplate: "j:mm", options: 0, locale: locale) ?? "h:mm"
         return pattern.contains("H") || pattern.contains("k")
-    }()
-
-    private static func hourMinute(_ date: Date) -> (String, String) {
-        let calendar = Calendar.current
-        let rawHour = calendar.component(.hour, from: date)
-        let minute = calendar.component(.minute, from: date)
-        let displayHour = uses24Hour ? rawHour : (rawHour % 12 == 0 ? 12 : rawHour % 12)
-        return (uses24Hour ? String(format: "%02d", displayHour) : "\(displayHour)", String(format: "%02d", minute))
     }
 
-    private static func timeString(_ date: Date) -> String {
+    static func hourMinute(hour rawHour: Int, minute: Int, use24Hour: Bool) -> (String, String) {
+        let displayHour = use24Hour ? rawHour : (rawHour % 12 == 0 ? 12 : rawHour % 12)
+        return (use24Hour ? String(format: "%02d", displayHour) : "\(displayHour)", String(format: "%02d", minute))
+    }
+
+    static func timeString(hour rawHour: Int, minute: Int, use24Hour: Bool) -> String {
+        let (h, m) = hourMinute(hour: rawHour, minute: minute, use24Hour: use24Hour)
+        return "\(h):\(m)"
+    }
+
+    static func hourMinute(_ date: Date) -> (String, String) {
+        let calendar = Calendar.current
+        return hourMinute(hour: calendar.component(.hour, from: date),
+                          minute: calendar.component(.minute, from: date),
+                          use24Hour: uses24Hour())
+    }
+
+    static func timeString(_ date: Date) -> String {
         let (h, m) = hourMinute(date)
         return "\(h):\(m)"
     }
 
-    private static let shortDate: DateFormatter = {
+    static let shortDate: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "EEE d MMM"; return f
     }()
 
-    private static let fullDate: DateFormatter = {
+    static let fullDate: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "EEEE, MMMM d"; return f
     }()
 
-    private static let isoDate: DateFormatter = {
+    static let isoDate: DateFormatter = {
         let f = DateFormatter(); f.dateFormat = "yyyy · MM · dd"; return f
     }()
 }

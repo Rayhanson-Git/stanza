@@ -35,24 +35,31 @@ struct SupersonicLinesView: View {
     let clock: Double
 
     var body: some View {
+        let clamped = min(max(intensity, 0), 1)
         // Only render warp-dust specks once lyric density crosses startWPS, scaling smoothly with intensity.
-        if intensity > 0.01 {
+        if clamped > 0.01 {
             Canvas { graphics, size in
                 let center = CGPoint(x: size.width * 0.5, y: size.height * 0.48)
                 let maxR = hypot(size.width, size.height) * 0.58
-                let activeCount = 12 + Int(intensity * 26)
-                let speed = 0.22 + intensity * 0.52
+                let totalCount = 38
 
-                for i in 0..<activeCount {
+                for i in 0..<totalCount {
+                    // Fade particles in smoothly by index instead of popping at integer thresholds.
+                    let presence = min(1, max(0, (clamped * Double(totalCount) - Double(i)) / 4.0))
+                    guard presence > 0.01 else { continue }
+
                     let seed = Double(i) * 2.3999632 // golden-angle spread around the whole frame
                     let wobble = sin(clock * 0.15 + Double(i) * 1.13) * 0.03
                     let angle = seed + wobble
-                    let phase = (Double(i) * 0.3719).truncatingRemainder(dividingBy: 1.0)
-                    let progress = (clock * speed + phase).truncatingRemainder(dividingBy: 1.0)
+                    let phase = Self.positiveUnit(Double(i) * 0.3719)
+                    // Keep particle speed independent of intensity: multiplying a varying speed by wall-clock
+                    // time (~8e8 s) jumps particles randomly across the frame whenever intensity ramps.
+                    let speed = 0.34 + Double(i % 5) * 0.06
+                    let progress = Self.particleProgress(clock: clock, phase: phase, speed: speed)
 
                     // Exponential perspective acceleration so specks drift gently near center & streak fast toward edges.
                     let radius = maxR * CGFloat(0.14 + progress * progress * 0.92)
-                    let streakLen = max(2.2, CGFloat(3.5 + intensity * 26.0 * (progress * progress)))
+                    let streakLen = max(2.2, CGFloat(3.5 + clamped * 26.0 * (progress * progress)))
                     let innerR = max(0, radius - streakLen)
 
                     let dx = CGFloat(cos(angle))
@@ -62,7 +69,7 @@ struct SupersonicLinesView: View {
 
                     let lifeFade = sin(progress * .pi)
                     let sizeRand = 0.65 + 0.55 * abs(sin(Double(i) * 4.17))
-                    let alpha = intensity * lifeFade * (0.48 + 0.42 * sizeRand)
+                    let alpha = clamped * presence * lifeFade * (0.48 + 0.42 * sizeRand)
                     guard alpha > 0.02 else { continue }
 
                     var streak = Path()
@@ -76,11 +83,11 @@ struct SupersonicLinesView: View {
                             startPoint: tail,
                             endPoint: head
                         ),
-                        style: StrokeStyle(lineWidth: CGFloat((1.0 + intensity * 1.2) * sizeRand), lineCap: .round)
+                        style: StrokeStyle(lineWidth: CGFloat((1.0 + clamped * 1.2) * sizeRand), lineCap: .round)
                     )
 
                     // Tiny crisp bright tip gives the sparkling dust-particle look instead of flat lines.
-                    let dotR = CGFloat((0.9 + intensity * 0.9) * sizeRand)
+                    let dotR = CGFloat((0.9 + clamped * 0.9) * sizeRand)
                     graphics.fill(
                         Path(ellipseIn: CGRect(x: head.x - dotR, y: head.y - dotR, width: dotR * 2, height: dotR * 2)),
                         with: .color(.white.opacity(min(1, alpha * 1.15)))
@@ -90,5 +97,14 @@ struct SupersonicLinesView: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
+    }
+
+    static func positiveUnit(_ value: Double) -> Double {
+        let remainder = value.truncatingRemainder(dividingBy: 1.0)
+        return remainder < 0 ? remainder + 1.0 : remainder
+    }
+
+    static func particleProgress(clock: Double, phase: Double, speed: Double) -> Double {
+        positiveUnit(clock * speed + phase)
     }
 }
