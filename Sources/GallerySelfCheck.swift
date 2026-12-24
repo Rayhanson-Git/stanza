@@ -130,7 +130,7 @@ private func playerChecks() -> [String] {
 private func stillPassChecks() -> [String] {
     var checks = Checks()
     let late = StyleStills.lateDataStyles(wordIconsChanged: true)
-    checks.check(late == [.visual, .fisheyeVisual, .fogLens, .codestyleVisual, .branches, .money, .notifications, .map],
+    checks.check(late == [.visual, .fisheyeVisual, .aeroplane, .codestyleVisual, .branches, .money, .notifications, .map],
                  "only the styles with word pictures or map pictures get a later still pass")
     checks.check(StyleStills.lateDataStyles(wordIconsChanged: false) == [.money, .map],
                  "with no new word pictures a later still pass redoes the map-backed styles only")

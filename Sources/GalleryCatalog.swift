@@ -7,7 +7,7 @@ extension LyricStyle {
 
     var category: String {
         switch self {
-        case .ship, .fisheye, .visual, .fisheyeVisual, .fogLens, .stretch, .ransomNote, .ink, .liquid: return "Kinetic type"
+        case .ship, .fisheye, .visual, .fisheyeVisual, .aeroplane, .stretch, .ransomNote, .ink, .liquid: return "Kinetic type"
         case .codestyle, .codestyleVisual, .branches, .web, .constellation, .departureBoard, .score, .highlighter, .receipt:
             return "Motion scenes"
         case .messages, .money, .notifications, .map, .calendar, .voiceMemo: return "Phone screens"
@@ -20,7 +20,7 @@ extension LyricStyle {
         case .fisheye: return "Three stacked words, swollen in the middle like a glass lens."
         case .visual: return "A centred column of words, with a small picture where one fits."
         case .fisheyeVisual: return "The lens stack, plus pictures next to the words that earn one."
-        case .fogLens: return "Bold white words rising through frosted fog over a soft-focused cover."
+        case .aeroplane: return "Smooth gliding words drifting left and right in sync with the music."
         case .codestyle: return "Lyrics typed out like source code behind a blinking red cursor."
         case .codestyleVisual: return "The code look, plus pictures next to the words that earn one."
         case .branches: return "A path grows across the screen and every word switches on a node."
@@ -46,7 +46,7 @@ extension LyricStyle {
     /// These styles draw word pictures, which are looked up in the background and can arrive after a still was made.
     var drawsWordIcons: Bool {
         switch self {
-        case .visual, .fisheyeVisual, .fogLens, .codestyleVisual, .branches, .money, .notifications: return true
+        case .visual, .fisheyeVisual, .aeroplane, .codestyleVisual, .branches, .money, .notifications: return true
         default: return false
         }
     }
@@ -62,7 +62,7 @@ extension LyricStyle {
         // Constellation starts a new figure every 14 words; lines 4–5 hold 13, so its still shows a whole one.
         case .visual, .branches, .constellation, .money, .notifications: return 4
         case .codestyle, .map: return 6
-        case .fisheyeVisual, .fogLens, .web: return 8
+        case .fisheyeVisual, .aeroplane, .web: return 8
         case .stretch, .score: return 0
         case .ransomNote, .highlighter: return 2
         case .ink, .receipt: return 4

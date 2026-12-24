@@ -5,7 +5,7 @@ enum LyricStyle: String, CaseIterable {
     case fisheye = "Fisheye"
     case visual = "Visual"
     case fisheyeVisual = "Fisheye Visual"
-    case fogLens = "Fog Lens"
+    case aeroplane = "Aeroplane"
     case stretch = "Stretch"
     case ransomNote = "Ransom Note"
     case ink = "Ink"
@@ -48,7 +48,7 @@ enum LyricStyle: String, CaseIterable {
         // across the whole screen by design, so only their height is matched.
         switch self {
         case .ship: return 0.75
-        case .fisheye, .fisheyeVisual, .fogLens: return 0.98
+        case .fisheye, .fisheyeVisual, .aeroplane: return 0.98
         case .visual: return 0.99
         case .codestyle, .codestyleVisual: return 0.96
         case .branches: return 0.92
