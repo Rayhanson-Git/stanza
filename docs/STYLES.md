@@ -2,7 +2,7 @@
   <img src="../assets/logo.png" alt="Stanza logo" width="72">
 </p>
 
-<h1 align="center">The 23 styles</h1>
+<h1 align="center">The 24 styles</h1>
 
 <p align="center">How each style plays, how it is built, and why it looks the way it does.</p>
 
@@ -15,7 +15,7 @@
   <a href="#phone-screens">Phone screens</a>
 </p>
 
-Stanza draws the words of a song in one of 23 styles, chosen in the window or from the menu-bar menu. This page
+Stanza draws the words of a song in one of 24 styles, chosen in the window or from the menu-bar menu. This page
 covers them in the order the window shows them. Each frame below was drawn by `Stanza --render` with the app's
 invented sample lyrics, at Size 100% in SF Pro, and cropped to the lyric band.
 
@@ -31,11 +31,11 @@ explains its motion. The ideas shared by the whole app are set out in [DESIGN.md
 | [Fisheye](#fisheye) | [Codestyle Visual](#codestyle-visual) | [Money](#money) |
 | [Visual](#visual) | [Branches](#branches) | [Notifications](#notifications) |
 | [Fisheye Visual](#fisheye-visual) | [Web](#web) | [Map](#map) |
-| [Stretch](#stretch) | [Constellation](#constellation) | [Calendar](#calendar) |
-| [Ransom Note](#ransom-note) | [Departure Board](#departure-board) | [Voice Memo](#voice-memo) |
-| [Ink](#ink) | [Score](#score) | |
-| [Liquid](#liquid) | [Highlighter](#highlighter) | |
-| | [Receipt](#receipt) | |
+| [Aeroplane](#aeroplane) | [Constellation](#constellation) | [Calendar](#calendar) |
+| [Stretch](#stretch) | [Departure Board](#departure-board) | [Voice Memo](#voice-memo) |
+| [Ransom Note](#ransom-note) | [Score](#score) | |
+| [Ink](#ink) | [Highlighter](#highlighter) | |
+| [Liquid](#liquid) | [Receipt](#receipt) | |
 
 Also on this page: [what every style shares](#what-every-style-shares), [word pictures](#word-pictures) and a
 [summary table](#at-a-glance) of fonts, colours, pauses and Reduce Motion.
@@ -76,7 +76,7 @@ shifts it by the saved offset.
   gap and after the last line, because they show history. Messages, Money and Notifications dim in long silences
   with the same timings; Map, Calendar and Voice Memo stay at full strength and say what is coming next instead.
 
-Separately, the whole overlay fades away once the music has been paused for 5 seconds, whatever the style.
+Separately, the whole overlay fades away 0.4 seconds after music pauses or stops (a brief skip grace), whatever the style.
 
 **Readable over any wallpaper.** The overlay is transparent and sits on top of whatever is behind it, from a white
 document to a black lock screen. So every style either carries a soft dark shadow or brings its own opaque surface
@@ -84,7 +84,7 @@ document to a black lock screen. So every style either carries a soft dark shado
 
 ## Word pictures
 
-Visual, Fisheye Visual, Codestyle Visual, Branches, Money and Notifications draw a small SF Symbol or emoji beside
+Visual, Fisheye Visual, Aeroplane, Codestyle Visual, Branches, Money and Notifications draw a small SF Symbol or emoji beside
 some words. `WordVisuals` (`Sources/WordVisuals.swift`) chooses them, entirely on the Mac:
 
 1. A word is reduced to lowercase letters. Words shorter than three letters, and common or vague words ("going",
@@ -228,6 +228,38 @@ pictures follow Visual's rule (beside the word, never instead of it), and the le
 point, so adding pictures does not add a second place to look.
 
 **Notes.** As Fisheye. Footprint 0.98.
+
+## Aeroplane
+
+*Words glide smoothly forward from the background in sync with the music, with matching emojis.*
+
+**How it plays.** Up to three words of the active line sit in a reversed depth stack: the newest (active) word is
+closest in front at full scale and full opacity, while up to two upcoming words wait smaller, softer and slightly
+blurred behind it. As each word arrives, it glides forward and expands past the viewer while the next emerges from
+deep in the background. The whole block drifts left and right, rolls, yaws, pitches and pulses subtly on each word
+start in sync with song time, holding still when playback pauses. Common lyric words gain compact matching emojis
+(falling back to `WordVisuals` icons when no curated emoji matches).
+
+**How it's built.** `AeroplaneStyle` in `Sources/AeroplaneStyle.swift`. Depth scales are `[1.0, 0.56, 0.34]`, opacities
+`[1.0, 0.62, 0.32]` and blurs `[0, 1.2, 2.8]`, with asymmetric back-to-front transitions (`0.28` scale insertion, `1.48`
+scale removal) and a spring keyed on `context.line.shown` (response `0.36`, damping `0.84`). Every drift, tilt and
+beat pulse derives from `context.position` and `seededUnit`, never from wall-clock jitter. Word sizes are measured
+against the active `NSFont` cap height so no font jumps or clips.
+
+**Why it's designed this way.** Standard vertical stacks show history behind the singer; Aeroplane flips the axis so
+upcoming words float ahead in depth, turning the lyric line into a calm forward flight path over the album cover
+backdrop. Driving motion from song position keeps playback pause and seek coherent.
+
+**Design theory.** *Depth ordering:* size, opacity and blur work together to separate the active word (figure) from
+upcoming words (ground) so the eye locks onto the front word immediately. *Natural pacing:* a beat-start pulse and
+gentle sway give phrasing momentum without distracting from legibility.
+
+**Notes.**
+- Uses your font, rendered in white with a soft dark shadow (does not use the custom colour slots).
+- Uses curated emojis plus `WordVisuals` fallback icons.
+- Footprint 0.98.
+- Honours Reduce Motion: drops glide, tilt, beat pulse and depth offset, fading words calmly in place.
+- *Preview image pending:* `assets/style-aeroplane.png` has not yet been generated in this repository.
 
 ## Stretch
 
@@ -890,6 +922,7 @@ which looks like speech and needs no microphone; the picture never pretends to h
 | Fisheye | yes | highlight, secondary | clears | no effect |
 | Visual | yes | all three | clears | no effect |
 | Fisheye Visual | yes | highlight, secondary | clears | no effect |
+| Aeroplane | yes | none (white) | clears | calmer |
 | Stretch | yes | text, highlight | fades, clears | calmer |
 | Ransom Note | no | none | fades, clears | fades only |
 | Ink | yes | text, highlight | fades, clears | no nib |

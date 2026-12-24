@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/Rayhanson-Git/stanza/releases/latest"><img src="https://img.shields.io/github/v/release/Rayhanson-Git/stanza?label=version&color=C2302F" alt="Latest version"></a>
   <a href="https://github.com/Rayhanson-Git/stanza/actions/workflows/build.yml"><img src="https://github.com/Rayhanson-Git/stanza/actions/workflows/build.yml/badge.svg" alt="Build and self-check"></a>
-  <img src="https://img.shields.io/badge/styles-23-C2302F" alt="23 styles">
+  <img src="https://img.shields.io/badge/styles-24-C2302F" alt="24 styles">
   <img src="https://img.shields.io/badge/macOS-15%2B-2E6F73" alt="macOS 15 or later">
   <img src="https://img.shields.io/badge/Apple%20silicon-arm64-2E6F73" alt="Apple silicon (arm64)">
   <img src="https://img.shields.io/badge/Swift-AppKit%20%2B%20SwiftUI-2E6F73" alt="Swift, AppKit and SwiftUI">
@@ -20,7 +20,7 @@
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
-  <a href="#the-23-styles">Styles</a> ·
+  <a href="#the-24-styles">Styles</a> ·
   <a href="#read-deeper">Design and architecture</a> ·
   <a href="#using-stanza">Using Stanza</a> ·
   <a href="#privacy-and-network">Privacy</a> ·
@@ -37,8 +37,10 @@
 
 Stanza puts the words of the song you are playing where you already are: over the desktop and above the lock
 screen, one word at a time, exactly as each is sung. It follows
-the track playing in Spotify or Apple Music, finds lyrics timed to the song, and draws them in one of 23 styles, from
-kinetic type that stretches on held notes to a split-flap departure board and a chat thread. Everything is designed
+the track playing in Spotify or Apple Music, finds lyrics timed to the song, and draws them in one of 24 styles, from
+kinetic type that stretches on held notes to a split-flap departure board and a chat thread. On the lock screen, it can
+also layer a full-bleed album cover backdrop with live visibility and blur controls, one of 10 digital clocks, a
+bottom-right cover toggle button, and automatic warp-dust speed lines during fast verses. Everything is designed
 around one rule: the words come first. They stay readable over any wallpaper, land in time with the music, step back
 in silence, and never ask for attention they have not earned. No accounts, no analytics, no telemetry.
 
@@ -65,7 +67,7 @@ in silence, and never ask for attention they have not earned. No accounts, no an
   <tr>
     <td width="33%" valign="top"><b>Lyrics where you look</b><br>Above the lock screen, and over the desktop too if you like, on every display or only the ones you choose.</td>
     <td width="33%" valign="top"><b>Word by word</b><br>Each word appears as it is sung. Songs with only line timing get an estimated time for each word.</td>
-    <td width="33%" valign="top"><b>23 styles, live</b><br>Every style plays in the window before you pick it, following your song or a built-in demo.</td>
+    <td width="33%" valign="top"><b>24 styles, live</b><br>Every style plays in the window before you pick it, following your song or a built-in demo.</td>
   </tr>
   <tr>
     <td valign="top"><b>Favourites</b><br>Star the styles you like; they get their own row, and the menu-bar menu then lists only those.</td>
@@ -79,8 +81,9 @@ in silence, and never ask for attention they have not earned. No accounts, no an
   </tr>
   <tr>
     <td valign="top"><b>Same size, any style</b><br>Every style was measured and balanced, so the same Size fills about the same part of the screen.</td>
-    <td valign="top"><b>Calm</b><br>Lyrics step back in long gaps, fade 5 seconds into a pause, and honour Reduce Motion in the window and in 14 styles.</td>
-    <td valign="top"><b>Quiet</b><br>No accounts, no analytics, no telemetry. It stops drawing whenever nothing can be seen.</td>
+    <td valign="top"><b>Lock-screen backdrop & clocks</b><br>Full-bleed album art with live visibility and blur sliders, a circular bottom-right cover toggle button, and 10 real-time digital clocks.</td>
+    <td valign="top"><b>Calm</b><br>Lyrics step back in long gaps, turn off after 0.4 s when paused (and return instantly on play), and honour Reduce Motion in the window and in 15 styles.</td>
+    <td valign="top"><b>Quiet</b><br>No accounts, no analytics, no telemetry. It stops drawing whenever nothing can be seen or hidden via the lock-screen button.</td>
   </tr>
 </table>
 
@@ -102,7 +105,7 @@ explained, with the reasoning and the numbers.
       the window and the update pipeline, with diagrams.
     </td>
     <td width="33%" valign="top">
-      <b><a href="docs/STYLES.md">The 23 styles →</a></b><br>
+      <b><a href="docs/STYLES.md">The 24 styles →</a></b><br>
       How each style plays, how it is built, why it looks that way, and the design theory behind its look and motion.
     </td>
   </tr>
@@ -131,7 +134,7 @@ Choose **Check for Updates…** at any time, or switch off automatic installs un
 window. Updates are only installed when they carry this project's signature. What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
 
-## The 23 styles
+## The 24 styles
 
 Each name links to its section in [docs/STYLES.md](docs/STYLES.md): how it plays, how it is built, and why.
 
@@ -141,6 +144,7 @@ Each name links to its section in [docs/STYLES.md](docs/STYLES.md): how it plays
 | | [Fisheye](docs/STYLES.md#fisheye) | Three stacked words, swollen in the middle like a glass lens. |
 | | [Visual](docs/STYLES.md#visual) | A centred column of words, with a small picture where one fits. |
 | | [Fisheye Visual](docs/STYLES.md#fisheye-visual) | The lens stack, plus pictures next to the words that earn one. |
+| | [Aeroplane](docs/STYLES.md#aeroplane) | Words glide smoothly forward from the background in sync with the music, with matching emojis. |
 | | [Stretch](docs/STYLES.md#stretch) | Quick words snap in; held notes stretch wide, letter by letter. |
 | | [Ransom Note](docs/STYLES.md#ransom-note) | Every word is a scrap cut from a different magazine and taped down. |
 | | [Ink](docs/STYLES.md#ink) | Each word writes itself with a pen stroke, then the ink soaks in. |
@@ -178,7 +182,7 @@ Each name links to its section in [docs/STYLES.md](docs/STYLES.md): how it plays
   <img src="assets/style-voicememo.png" alt="Voice Memo style: each line a recording under a waveform" width="49%">
 </p>
 
-<p align="center"><sub>Frames drawn by <code>Stanza --render</code> with the app's built-in sample lyrics. All 23 are in <a href="docs/STYLES.md">docs/STYLES.md</a>.</sub></p>
+<p align="center"><sub>Frames drawn by <code>Stanza --render</code> with the app's built-in sample lyrics. All 24 are described in <a href="docs/STYLES.md">docs/STYLES.md</a> (existing screenshots in <code>assets/</code> have not yet been regenerated for Aeroplane or the new Clock panel).</sub></p>
 
 ## Using Stanza
 
@@ -209,7 +213,8 @@ with Esc. Why the controls work this way is in [DESIGN.md](docs/DESIGN.md#intera
 |---|---|
 | **Size** | The size of the whole style (words, cards and pictures), from 25% to 150%. |
 | **Font** | SF Pro, SF Rounded, New York, Helvetica Neue, Avenir Next, Futura or Didot. Some styles bring their own type; see [STYLES.md](docs/STYLES.md#at-a-glance). |
-| **Lock Screen** | Show lyrics when unlocked too, or on the lock screen only. Keep the screen from sleeping while a song plays. Turn each display on or off. |
+| **Clock** | Ten real-time digital lock-screen clocks with compact previews: Liquid Retina (vector double-line hollow glass tubes), Windows 11, Windows 10 Metro, Liquid Glass Outline, Stacked Poster, Classic Serif, Cyber Monospace, Retro LED, Minimal Pill and Neon Vapor. Respects the Mac's 12h/24h setting. |
+| **Lock Screen** | Show lyrics when unlocked too, or on the lock screen only. Keep the screen from sleeping while a song plays. **Album Cover Backdrop** (full-bleed edge-to-edge album art with extra blur over the top notch and bottom login area, drifting palette orb and selected clock) with **Cover visibility** (0–100%) and **Cover blur** (0–24) sliders. **Supersonic speed lines** (automatic warp-dust particles during fast lyrics). Turn each display on or off. |
 | **Aesthetics** | Three colours (lyric text, highlight, secondary text) from the system colour picker, or colours taken from the album cover of each song. |
 | **Spotify**, **Apple Music** | Connection status as numbered steps (player open, permission, playing, lyrics found), with a one-click fix for the step that is still open. Timing: a per-song nudge in 1-second steps (up to 20 seconds either way, forgotten at the next song) and a saved offset of up to 1 second for every song. |
 | **Settings** (the gear) | Open Stanza at login. Keyboard shortcuts to show or hide the lyrics and to move to the next style, none set until you record them. Install updates automatically. The version, and **Check Now**. **About Stanza**: credits and links. |
@@ -225,7 +230,7 @@ The menu-bar icon is the logo mark. Its menu has:
 - **Open Stanza**
 - **Styles**: your Favourites (and the style in use) with **All Styles…** to open the window; with no Favourites
   yet, every style, grouped as Kinetic type, Motion scenes and Phone screens. The style in use is ticked.
-- **Keep Screen Awake** and **Show When Unlocked**
+- **Keep Screen Awake**, **Show When Unlocked** and **Album Cover Backdrop**
 - **Position and Size**: **Drag Position**, **Reset Position**, and the **Size** slider with **Reset Size**
 - **Displays**: one item per connected display, to turn the lyrics on or off there
 - **Check for Updates…**, which reads **Restart to Update** while a downloaded update waits
@@ -259,7 +264,8 @@ window, also follows the mouse wheel and a two-finger swipe.
 
 - The overlay steps aside on the display where the Stanza window is in use, so lyrics never play over their own
   previews.
-- When the music has been paused for 5 seconds, the lyrics fade away; they come back as soon as it plays.
+- On the lock screen, a circular bottom-right button shows the current song's sharp album cover and acts as a master toggle to hide or show the lyrics, blur, backdrop and clock together. Starting playback turns the display back on automatically.
+- When the music pauses or stops, the lyrics fade away after 0.4 s (a short grace period so track skips do not blink); they come back as soon as it plays.
 - After an update, **What's New** pops up once in the middle of the window: what changed since the version you had.
   Click **OK** (or press Return or Esc) to close it. When Stanza starts at login it waits until you open the window.
 - Between lines most styles clear the screen. Departure Board, Receipt and the phone screens stay up through pauses,
@@ -306,7 +312,7 @@ Stanza has no accounts, no analytics and no telemetry. These are the only things
 | Track title and artist | NetEase Cloud Music (`music.163.com`) and LRCLIB (`lrclib.net`), over HTTPS, without cookies | When a track has no cached lyrics. |
 | Map tiles and walking directions | Apple Maps, through MapKit | The Map style walks a route through a built-in demo city; the Money style shows map pictures of a few well-known landmarks. This also happens for their previews in the window. Your location is never read. |
 | An update check | GitHub (`github.com` and its download servers), over HTTPS | Once a day, and when you choose **Check for Updates…**. The request carries Stanza's version number, as any download does; no other system details are sent. |
-| A request for the album cover | The address Spotify reports for the current track's cover, over HTTPS only | Only when **Colours from the album cover** is on or the Money or Notifications style is in use. Apple Music hands the cover over directly, with no request. |
+| A request for the album cover | The address Spotify reports for the current track's cover, over HTTPS only | When **Album Cover Backdrop** (on by default), **Colours from the album cover**, or the Money or Notifications style is in use. Apple Music hands the cover over directly, with no request. |
 
 On your Mac, Stanza keeps:
 
@@ -359,9 +365,9 @@ $APP --render-tile "Web" web-tile.png                      # one shelf tile
 - `--lyrics` makes real requests to the two lyrics services and caches what it finds.
 - `--render` uses six invented sample lines that start at 1, 5, 9, 13, 15.5 and 30 seconds; between lines some styles
   draw nothing. The Map style waits up to 40 seconds for Apple Maps data.
-- `--render-gallery` takes a view (`none`, `size`, `font`, `lockscreen`, `aesthetics`, `spotify`, `music`,
-  `onboarding`, `onboarding-player`, `onboarding-style`, `onboarding-done`, `shelf`) and an optional size such as
-  `1180x740`.
+- `--render-gallery` takes a view (`none`, `size`, `font`, `clock`, `lockscreen`, `aesthetics`, `spotify`, `music`,
+  `settings`, `about`, `whatsnew`, `onboarding`, `onboarding-player`, `onboarding-style`, `onboarding-done`, `shelf`)
+  and an optional size such as `1180x740`.
 - To try a variant without touching your settings, add a launch-argument override at the end of the command (for
   `--render`, after the seconds), for example `-lyricStyle Constellation` or `-textScale '<real>1.2</real>'`.
 - Known limit: the window picture is taken from its layers, which cannot draw 3D transforms, so in the large preview
@@ -422,7 +428,7 @@ Both are backed up outside this Mac. On a new Mac, import the certificate's `.p1
 ## Project layout
 
 ```text
-Sources/            the app: 68 Swift files, about 17,500 lines
+Sources/            the app: 74 Swift files, about 19,000 lines
   main.swift          entry point and the command-line tools
   AppDelegate.swift   the menu-bar menu and app lifecycle
   GlobalShortcuts.swift, ShortcutViews.swift  keyboard shortcuts and their rows in Settings
@@ -430,6 +436,9 @@ Sources/            the app: 68 Swift files, about 17,500 lines
   LyricsProvider.swift, LyricsParsing.swift   finding, matching, parsing and caching lyrics
   LyricEngine.swift   the lyric clock and timing offsets
   OverlayView.swift, OverlayWindows.swift     the styles list, the shared stage and the lock-screen windows
+  AlbumBackdropView.swift, BackdropToggleButton.swift  lock-screen album cover backdrop and master toggle button
+  LockClockViews.swift, LiquidTubularClock.swift       10 lock-screen digital clocks and hollow glass tube renderer
+  SupersonicEffect.swift                      lyric-speed analyzer and radial warp-dust particles
   LyricPlacement.swift                        Drag Position
   *Style.swift and their helpers              how each style draws (WordStackStyle.swift covers the stacks)
   Gallery*.swift, PlayerPanel.swift, OnboardingView.swift   the window
