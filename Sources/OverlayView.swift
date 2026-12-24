@@ -5,6 +5,7 @@ enum LyricStyle: String, CaseIterable {
     case fisheye = "Fisheye"
     case visual = "Visual"
     case fisheyeVisual = "Fisheye Visual"
+    case aeroplane = "Aeroplane"
     case stretch = "Stretch"
     case ransomNote = "Ransom Note"
     case ink = "Ink"
@@ -47,7 +48,7 @@ enum LyricStyle: String, CaseIterable {
         // across the whole screen by design, so only their height is matched.
         switch self {
         case .ship: return 0.75
-        case .fisheye, .fisheyeVisual: return 0.98
+        case .fisheye, .fisheyeVisual, .aeroplane: return 0.98
         case .visual: return 0.99
         case .codestyle, .codestyleVisual: return 0.96
         case .branches: return 0.92
@@ -194,6 +195,10 @@ final class OverlayPresence: ObservableObject {
     @Published var yielding: Set<UInt32> = []
     /// Nothing has played for a while, so the lyrics are put away instead of hanging on the paused line.
     @Published var idle = false
+    /// Whether the Mac is currently on the lock screen.
+    @Published var locked = false
+    /// Master toggle controlled by the circular bottom-right lock-screen button (hides lyrics + blur + cover together).
+    @Published var lockScreenHidden = false
 }
 
 /// One frame of a style, placed in the lyric band of a screen-sized canvas. The live overlay and the
@@ -238,18 +243,41 @@ struct LyricOverlayView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            // Redrawing every frame is only needed while lyrics are moving and can be seen; otherwise the overlay costs nothing.
-            TimelineView(.animation(paused: engine.lyrics == nil || !monitor.isPlaying || isYielding || presence.idle)) { timeline in
-                LyricStage(style: settings.style, lyrics: engine.lyrics, position: engine.position(at: timeline.date),
-                           clock: timeline.date.timeIntervalSinceReferenceDate, size: geometry.size, settings: settings,
-                           trackTitle: monitor.track?.title ?? "", trackArtist: monitor.track?.artist ?? "",
-                           artworkPalette: artwork.palette, offset: settings.lyricOffset(for: settings.style))
+            ZStack {
+                if settings.albumBackdrop && presence.locked, let backdrop = artwork.rawBackdrop ?? artwork.blurredBackdrop {
+                    AlbumBackdropView(image: backdrop, track: artwork.backdropTrack,
+                                      palette: artwork.palette,
+                                      clockStyle: settings.clockStyle,
+                                      opacity: settings.backdropOpacity,
+                                      blurRadius: settings.backdropBlur,
+                                      reduceMotion: settings.reduceMotion,
+                                      isPaused: presence.idle || (presence.locked && presence.lockScreenHidden))
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                }
+                // Redrawing every frame is only needed while lyrics are moving and can be seen; otherwise the overlay costs nothing.
+                TimelineView(.animation(paused: engine.lyrics == nil || !monitor.isPlaying || isYielding || presence.idle || (presence.locked && presence.lockScreenHidden))) { timeline in
+                    let position = engine.position(at: timeline.date)
+                    let clock = timeline.date.timeIntervalSinceReferenceDate
+                    ZStack {
+                        if settings.supersonicEffect && monitor.isPlaying && !settings.reduceMotion {
+                            SupersonicLinesView(intensity: SupersonicSpeed.intensity(in: engine.lyrics, at: position),
+                                                clock: clock)
+                                .frame(width: geometry.size.width, height: geometry.size.height)
+                        }
+                        LyricStage(style: settings.style, lyrics: engine.lyrics, position: position,
+                                   clock: clock, size: geometry.size, settings: settings,
+                                   trackTitle: monitor.track?.title ?? "", trackArtist: monitor.track?.artist ?? "",
+                                   artworkPalette: artwork.palette, offset: settings.lyricOffset(for: settings.style))
+                    }
+                }
             }
         }
         .ignoresSafeArea()
-        // Fades away after a long pause, and is back the instant music plays again.
-        .opacity(presence.idle ? 0 : 1)
-        .animation(presence.idle ? .easeOut(duration: 0.8) : nil, value: presence.idle)
+        // Fades away quickly when music stops, or when hidden via the bottom-right lock-screen button.
+        .opacity(presence.idle || (presence.locked && presence.lockScreenHidden) ? 0 : 1)
+        .animation(.easeInOut(duration: 0.30), value: presence.idle)
+        .animation(.easeInOut(duration: 0.25), value: presence.lockScreenHidden)
     }
 
     private var isYielding: Bool { display.map(presence.yielding.contains) ?? false }

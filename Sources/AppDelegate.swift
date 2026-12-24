@@ -20,10 +20,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private lazy var engine = LyricEngine(monitor: monitor, settings: settings)
     private lazy var colorSync = ArtworkColorSync(monitor: monitor, settings: settings)
-    private lazy var overlays = OverlayController(settings: settings) { [engine, monitor, settings, colorSync, presence] display in
-        AnyView(LyricOverlayView(engine: engine, monitor: monitor, settings: settings, artwork: colorSync,
-                                 presence: presence, display: display))
-    }
+    private lazy var overlays = OverlayController(
+        settings: settings,
+        makeContent: { [engine, monitor, settings, colorSync, presence] display in
+            AnyView(LyricOverlayView(engine: engine, monitor: monitor, settings: settings, artwork: colorSync,
+                                     presence: presence, display: display))
+        },
+        makeToggleContent: { [settings, colorSync, presence] in
+            AnyView(BackdropToggleButton(settings: settings, artwork: colorSync, presence: presence))
+        }
+    )
     private lazy var gallery = GalleryWindowController { [settings, engine, monitor, playerLink, updater] in
         GalleryModel(settings: settings, engine: engine, monitor: monitor, playerLink: playerLink, updater: updater)
     }
@@ -31,9 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var placement = LyricPlacement(settings: settings,
                                                 raiseAboveLyrics: { [weak self] card in self?.overlays.raiseAboveLyrics(card) },
                                                 slideLyrics: { [weak self] share in self?.overlays.slide(by: share) })
-    /// Puts the lyrics away once nothing has played for `idleDelay` seconds.
+    /// Short skip grace before turning off the display when music pauses or stops.
     private var idleTimer: DispatchWorkItem?
-    private static let idleDelay = 5.0
+    private static let idleDelay = 0.4
     private var observers: Set<AnyCancellable> = []
     private weak var textScaleSlider: SizeSlider?
 
@@ -67,6 +73,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.applyPresence()
             self?.refreshScreenAwake()
         }
+        presence.locked = isLocked
+        overlays.isIdle = presence.idle
         overlays.rebuild(locked: isLocked)
 
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
@@ -83,6 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .store(in: &observers)
         monitor.$isPlaying.removeDuplicates().receive(on: DispatchQueue.main)
             .sink { [weak self] playing in self?.playingChanged(playing) }
+            .store(in: &observers)
+        presence.$idle.removeDuplicates().receive(on: DispatchQueue.main)
+            .sink { [weak self] idle in
+                guard let self else { return }
+                overlays.isIdle = idle
+                overlays.applyVisibility(locked: isLocked)
+            }
             .store(in: &observers)
         monitor.$isPlaying.combineLatest(settings.$keepScreenAwake, settings.$showWhenUnlocked).receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshScreenAwake() }
@@ -108,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// over their own previews. Never on the lock screen, where the window cannot be seen anyway.
     private func applyPresence() {
         let locked = isLocked
+        if presence.locked != locked { presence.locked = locked }
         let yielding = locked ? nil : gallery.display
         let displays = Set([yielding].compactMap { $0 })
         if presence.yielding != displays { presence.yielding = displays }
@@ -115,12 +131,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlays.applyVisibility(locked: locked)
     }
 
-    /// Music stopped: put the lyrics away after a while instead of leaving the paused line on screen. Playing
-    /// again brings them back at once.
+    /// Automatically turns the lyrics display ON when music starts playing, and turns it OFF
+    /// promptly when music stops or pauses (with a brief skip grace so track changes do not blink).
     private func playingChanged(_ playing: Bool) {
         idleTimer?.cancel()
-        guard !playing else {
+        if playing {
             if presence.idle { presence.idle = false }
+            if presence.lockScreenHidden { presence.lockScreenHidden = false }
+            overlays.applyVisibility(locked: isLocked)
+            return
+        }
+        guard monitor.track != nil else {
+            if !presence.idle { presence.idle = true }
             return
         }
         let timer = DispatchWorkItem { [weak self] in self?.presence.idle = true }
@@ -165,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         menu.addItem(item("Keep Screen Awake", #selector(toggleKeepAwake)))
         menu.addItem(item("Show When Unlocked", #selector(toggleShowWhenUnlocked)))
+        menu.addItem(item("Album Cover Backdrop", #selector(toggleAlbumBackdrop)))
         menu.addItem(.separator())
 
         // Where the lyrics sit and how big the whole style is, together in one place.
@@ -228,6 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             switch menuItem.action {
             case #selector(toggleKeepAwake): menuItem.state = settings.keepScreenAwake ? .on : .off
             case #selector(toggleShowWhenUnlocked): menuItem.state = settings.showWhenUnlocked ? .on : .off
+            case #selector(toggleAlbumBackdrop): menuItem.state = settings.albumBackdrop ? .on : .off
             case #selector(toggleMoveLyrics): menuItem.state = placement.isActive ? .on : .off
             case #selector(resetLyricsPosition): menuItem.isEnabled = settings.lyricOffset != .zero
             case #selector(runUpdater):
@@ -321,6 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func resetLyricsPosition() { placement.reset() }
     @objc private func toggleKeepAwake() { settings.keepScreenAwake.toggle() }
     @objc private func toggleShowWhenUnlocked() { settings.showWhenUnlocked.toggle() }
+    @objc private func toggleAlbumBackdrop() { settings.albumBackdrop.toggle() }
 
     @objc private func resetTextScale() {
         settings.textScale = 1

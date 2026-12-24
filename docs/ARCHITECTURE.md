@@ -18,7 +18,7 @@
   <a href="#key-design-decisions">Decisions</a>
 </p>
 
-Stanza is one Swift executable of about 17,500 lines in 68 files under `Sources/`, built by `./build.sh` with
+Stanza is one Swift executable of about 19,000 lines in 74 files under `Sources/`, built by `./build.sh` with
 `swiftc` and Apple's Command Line Tools. It uses AppKit for the menu bar, windows and system services, SwiftUI for
 everything drawn, and one third-party framework, Sparkle, for updates. This page explains how the parts fit
 together and why they are built the way they are. File names are given so you can read along; everything here
@@ -64,7 +64,7 @@ flowchart LR
         LE["LyricEngine<br/>song clock"]
         OC["OverlayController<br/>one window per display"]
         LS["LyricStage<br/>+ StyleContext"]
-        ST["23 style views"]
+        ST["24 style views"]
         GW["Gallery window<br/>GalleryModel"]
         ACS["ArtworkColorSync"]
         LPl["LyricPlacement<br/>Drag Position pill"]
@@ -263,11 +263,19 @@ update is most likely to break.
 except on the display where the Stanza window is in use, so lyrics never play on top of their own previews. While
 music plays and lyrics can be seen, `ScreenAwake` holds a power assertion so the display does not sleep (if **Keep
 Screen Awake** is on). `LockMonitor` learns about locking from distributed notifications, with a once-a-second poll
-as a safety net.
+as a safety net. On the lock screen only (and hidden whenever playback is idle or the display is yielding),
+`OverlayController` also places a separate 56 × 56 pt interactive window at the bottom-right corner (`toggleWindows`,
+level `Self.level + 1`, `ignoresMouseEvents = false`, accepting first mouse click) holding `BackdropToggleButton`,
+which displays the current song's sharp album cover and toggles `presence.lockScreenHidden` to hide or show the
+lyrics, blur, backdrop and clock together.
 
-**Costing nothing when idle.** The overlay view is a `TimelineView(.animation)` that is paused when there are no
-lyrics, nothing is playing, the window has the display, or the music has been paused for 5 seconds (when the whole
-overlay also fades away). A paused timeline does not redraw.
+**Costing nothing when idle.** The overlay view's lyrics `TimelineView(.animation)` is paused when there are no
+lyrics, nothing is playing, the window has the display, music has stopped (after `idleDelay = 0.4 s`, when the whole
+overlay fades away and `toggleWindows` order out), or the overlay is hidden via `presence.lockScreenHidden` on the
+lock screen. `AlbumBackdropView` keeps the static blurred cover outside its animation timeline, pauses its glowing
+orb when idle, hidden or under Reduce Motion, and ticks `LockClockView` on its own 1 s periodic timeline while
+active so the clock never freezes when Reduce Motion is enabled. Starting playback clears both `presence.idle` and
+`presence.lockScreenHidden` so the display turns back on automatically.
 
 ## The per-frame render pipeline
 
@@ -285,7 +293,14 @@ flowchart LR
 ```
 
 1. **`LyricOverlayView`** (`Sources/OverlayView.swift`) receives a frame date from its `TimelineView` and asks the
-   engine for the song position.
+   engine for the song position. On the lock screen, when **Album Cover Backdrop** is on and artwork is available,
+   it renders `AlbumBackdropView` behind the lyrics: the full-bleed cover scaled with `backdropOpacity` and
+   `backdropBlur`, an extra blurred edge veil over the top notch strip and bottom login area, a soft dark atmospheric
+   gradient, a drifting palette-tinted orb, a gentle vignette and the selected real-time `LockClockView`
+   (`LiquidTubularClockView` renders hollow double-line glass tubes via `Canvas` for the default **Liquid Retina**
+   style). While playing with **Supersonic speed lines** on and Reduce Motion off, `SupersonicLinesView` layers
+   radial warp-dust streaks driven by `SupersonicSpeed.intensity` (smoothstep over a ±1.6 s rolling window, ramping
+   from 3.0 to 5.6 words per second).
 2. **`LyricStage`** picks the line for that position. Styles that keep history (the six phone screens) or keep their
    card through gaps (Departure Board, Receipt) always get one; the others draw nothing between lines.
 3. It builds a **`StyleContext`**: the line and how many of its words have started, the whole song, the position, the
@@ -340,7 +355,7 @@ The window is opened at launch and from **Open Stanza**. While it is open, Stanz
   when a setting that changes their look changes (plus two later passes for word and map pictures that arrive late).
   A tile starts playing when the pointer has rested on it for 0.18 s.
 - **Panels** (`GalleryPanels.swift`, `PlayerPanel.swift`, `UpdateViews.swift`, `AboutViews.swift`): Size, Font,
-  Lock Screen, Aesthetics, Spotify, Apple Music, Settings and About, one open at a time.
+  Clock, Lock Screen, Aesthetics, Spotify, Apple Music, Settings and About, one open at a time.
 - **Favourites** are a set of styles in `AppSettings`, saved under the older "pinnedStyles" key, so anything pinned
   before 0.4.1 carried over. `AppSettings.menuGroups` decides what the menu-bar menu lists: with Favourites, those
   and the style in use; with none, every style by group.
@@ -362,7 +377,7 @@ flowchart TB
         Gear["Settings gear"] --> Pill["Vertical player pill<br/>Apple Music over Spotify"]
     end
     subgraph Bottom centre
-        Bar["Slim settings pill<br/>Size · Font · Lock Screen · Aesthetics"]
+        Bar["Slim settings pill<br/>Size · Font · Clock · Lock Screen · Aesthetics"]
     end
     Bar -- "a button rolls its panel up" --> Panel["Panel above that button"]
     Pill -- "hover" --> Labels["Pill widens left, names appear"]
@@ -389,12 +404,17 @@ flowchart TB
 
 ## Colours from the album cover
 
-`ArtworkColorSync` (`Sources/ArtworkColorSync.swift`) only fetches artwork when something uses it: **Colours from
-the album cover** is on, or the style is Money or Notifications. Apple Music hands the image over directly through
-AppleScript; Spotify gives an address, which is fetched only if it is `https` (URLSession would otherwise read
-`file:` addresses). `AccentExtractor` shrinks the image to 40 by 40, buckets its colours, and keeps vivid, distinct
-hues: one accent for the three lyric colours (lifted so they stay readable on any wallpaper, and never saved) and a
-palette of three to five colours for the cards. A result that arrives after the track changed is ignored.
+`ArtworkColorSync` (`Sources/ArtworkColorSync.swift`) only fetches artwork when something uses it: **Album Cover
+Backdrop** (on by default), **Colours from the album cover**, or the Money or Notifications style. Apple Music hands
+the image over directly through AppleScript; Spotify gives an address, which is fetched only if it is `https`
+(URLSession would otherwise read `file:` addresses). `AccentExtractor` shrinks the image to 40 by 40, buckets its
+colours, and keeps vivid, distinct hues: one accent for the three lyric colours (lifted so they stay readable on any
+wallpaper, and never saved) and a palette of three to five colours for the cards and lock-screen backdrop orb. When
+**Album Cover Backdrop** is on, it also prepares a downscaled `rawBackdrop` (up to `512 px`, driven live by the
+Cover visibility and Cover blur sliders) and a soft-focus `blurredBackdrop` fallback (`512 px`, blur radius `9.0`;
+the helper defaults to `256 px` and radius `22.0`). Toggling **Album Cover Backdrop** off on the same track retains
+that track's cover for `BackdropToggleButton`; changing tracks while it is off clears stale artwork. A result that
+arrives after the track changed is ignored.
 
 ## Updates and releases
 
@@ -499,7 +519,7 @@ flowchart LR
 
 | Where | What |
 |---|---|
-| `UserDefaults` (`tech.rayhanson.stanza`) | Style, font, Size, standing offset, the three colours (as hex), album-cover colours on or off, Keep Screen Awake, Show When Unlocked, displays turned off, Map 3D and full display, Favourites, the Drag Position offset, first run done, the window's frame, and Sparkle's own update settings. |
+| `UserDefaults` (`tech.rayhanson.stanza`) | Style, font, Size, standing offset, the three colours (as hex), album-cover colours on or off, Album Cover Backdrop (`albumBackdrop`, `backdropOpacity`, `backdropBlur`), lock-screen clock (`lockClockStyle`), supersonic speed lines (`supersonicEffect`), Keep Screen Awake, Show When Unlocked, displays turned off, Map 3D and full display, Favourites, the Drag Position offset, first run done, the window's frame, and Sparkle's own update settings. |
 | `~/Library/Caches/Stanza/Lyrics/v2/` | Found lyrics, one file per track. Safe to delete. |
 | `~/Library/Caches/Stanza/WordVisuals/v1.json` | Words already matched to pictures. Safe to delete. |
 | `~/Library/Logs/Stanza.log` | A plain-text log, including each track played and display names. Starts over past about 1 MB. |
@@ -517,8 +537,10 @@ The per-song nudge, the album-cover colours, the tile stills and all map picture
 5. Runs `Stanza --self-check`.
 
 The self-check (`SelfCheck.swift`, `GallerySelfCheck.swift` and checks inside several styles) is a set of
-assert-style tests of the pure logic: parsing, matching, timing, the timeline, duets, colours, word pictures, script
-detection, the menu's style groups, gap dimming, the moved-lyrics clamp, and layout rules of Web, Messages,
+assert-style tests of the pure logic: parsing, matching, timing, the timeline, duets, colours, blurred backdrop
+downscaling/blur/opacity, the 10 clock styles, 12h/24h formatting and Clock panel wiring, lock-screen toggle
+visibility rules, supersonic speed-line thresholds and continuous particle progress, word pictures,
+script detection, the menu's style groups, gap dimming, the moved-lyrics clamp, and layout rules of Web, Messages,
 Notifications, Map, Money, Calendar and Voice Memo. There are no UI tests.
 
 GitHub Actions (`.github/workflows/build.yml`) runs `./build.sh` on a macOS 26 runner for every push to `main` and
@@ -575,7 +597,7 @@ artwork is fetched only when a setting or style uses it.
 | App and menu | `AppDelegate.swift`, `AppSettings.swift`, `SystemState.swift`, `LoginItem.swift`, `GlobalShortcuts.swift`, `ShortcutViews.swift` |
 | Players | `NowPlayingMonitor.swift`, `PlayerLink.swift`, `PlayerSteps.swift` |
 | Lyrics | `LyricsProvider.swift`, `LyricsParsing.swift`, `Model.swift`, `LyricEngine.swift` |
-| Overlay | `OverlayView.swift`, `OverlayWindows.swift`, `LyricPlacement.swift`, `SizeSlider.swift`, `ScrollAdjust.swift` |
+| Overlay | `OverlayView.swift`, `OverlayWindows.swift`, `AlbumBackdropView.swift`, `BackdropToggleButton.swift`, `LockClockViews.swift`, `LiquidTubularClock.swift`, `SupersonicEffect.swift`, `LyricPlacement.swift`, `SizeSlider.swift`, `ScrollAdjust.swift` |
 | Styles | `WordStackStyle.swift`, `*Style.swift`, `MoneyFeed.swift`, `MoneyPlan.swift`, `MoneyMapPictures.swift`, `NotificationsFeed.swift`, `NotificationsPlan.swift`, `MapTour.swift`, `WordVisuals.swift` |
 | Colours | `ArtworkColorSync.swift` |
 | Window | `Gallery*.swift`, `StyleDemo.swift`, `StyleStills.swift`, `StyleBackdrop.swift`, `PlayerPanel.swift`, `OnboardingView.swift`, `UpdateViews.swift`, `AboutViews.swift` |

@@ -23,7 +23,7 @@ design problem the app has: the words must be readable over any wallpaper, they 
 sung, they must never fight the user for attention, and the controls around them must stay out of the way until
 they are wanted. This page explains how each part answers those problems and which design principle it leans on.
 Every claim points at the code (`Sources/`) so it can be checked; [ARCHITECTURE.md](ARCHITECTURE.md) covers how the
-same parts are built, and [STYLES.md](STYLES.md) goes through the 23 styles one by one.
+same parts are built, and [STYLES.md](STYLES.md) goes through the 24 styles one by one.
 
 ## Contents
 
@@ -89,7 +89,7 @@ shell that changes shape (`PlayerDock` in `PlayerPanel.swift`), not two views sw
 
 ### 5. Quiet until needed (progressive disclosure)
 
-The window gives the whole top of the frame to the preview. The four lyric settings sit in one slim pill at the
+The window gives the whole top of the frame to the preview. The five lyric settings sit in one slim pill at the
 bottom; the two players sit in a narrow vertical pill under the gear and show their names only when pointed at;
 each panel appears only when asked for and one at a time. The menu-bar menu lists only your Favourites once you have
 some, so it stays short however many styles there are. Each layer of detail is one gesture away, and none of it is
@@ -109,14 +109,14 @@ thing everywhere: consistency as a contract with the user.
 Stanza separates movement that tells you something (a word arriving, a held note stretching, the marker reaching a
 word) from movement that is only there to delight (a pop, a sway, a nib). With macOS **Reduce Motion** on, the
 window's large preview holds a still frame, panels fade in place instead of rolling, the pill and card cross-fade,
-and 14 of the 23 styles drop their decorative motion while keeping the motion that carries timing. The
+and 15 of the 24 styles drop their decorative motion while keeping the motion that carries timing. The
 [table in STYLES.md](STYLES.md#at-a-glance) shows exactly which.
 
 ### 8. Nothing runs that nobody can see (calm technology)
 
 A lyrics app runs for hours in the background, so restraint is part of the design. The overlay's `TimelineView` is
-paused with no lyrics, no music, on the display where the window is in use, and after 5 s of pause (when the
-overlay also fades away). The window pauses when hidden, covered or locked; tiles fall back to still pictures while
+paused with no lyrics, no music, on the display where the window is in use, after 0.4 s of pause (when the
+overlay also fades away), or when hidden via the lock-screen cover toggle button. The window pauses when hidden, covered or locked; tiles fall back to still pictures while
 the page scrolls (`GalleryModel.tilesStillOnly`); the player panels poll only while shown. Calm is also visual:
 long instrumental gaps dim the styles that stay on screen instead of leaving them shouting.
 
@@ -221,7 +221,7 @@ Stanza uses two families of motion, and the split is deliberate.
 | Word pictures | spring | emoji: response 0.3, damping 0.25, swinging in from −14°; symbols: the system wiggle at 1.5× | Low damping gives a playful bounce to a decoration that should feel alive. |
 | Sway (Ship, Visual) | sine of the clock | yaw 16°, pitch 7°, scale 3.5%, at 0.35, 0.22 and 0.17 radians a second | Three unrelated slow periods never visibly repeat; words keep their places relative to each other, so it reads as depth, not shake. |
 | Gaps (stay-on styles) | smoothstep | after 5 s of quiet, dim by 0.45 over 2 s; wake between 2.8 and 2 s before the next line; after the last line, fade out from 4 s to 6.5 s | Steps back instead of vanishing, and is fully awake before the singer returns. |
-| Pause | ease-out | after 5 s of pause, fade to nothing over 0.8 s; back instantly on play | Patient to leave, eager to return: music coming back should never wait for an animation. |
+| Pause | ease in-out | after 0.4 s of pause, fade to nothing over 0.30 s; back instantly on play | Short skip grace avoids blinking between tracks while clearing promptly when music stops. |
 
 Sources: `PlayerPanel.swift` (`PlayerDock.motion`, `contentDelay`), `GalleryView.swift`, `GalleryHero.swift`,
 `GalleryShelf.swift`, `GalleryChrome.swift`, `OverlayView.swift` (`Layout`, `GapDimming`, `WordIcon`),
@@ -265,7 +265,7 @@ A song is not continuous text. Three behaviours, chosen per style, handle the si
 - **Show what is coming.** Map, Calendar and Voice Memo stay at full strength and tell you what is next instead: the
   next leg announced, a "Free until…" chip, the next take waiting.
 
-And whatever the style, the overlay fades away after 5 s of pause and is back the moment music plays.
+And whatever the style, the overlay fades away after 0.4 s of pause and is back the moment music plays.
 
 ### Dragging without lag
 
@@ -303,7 +303,7 @@ you rest the pointer on it.
 </table>
 
 - **Browsing is cheap, choosing is explicit.** The arrows, ← and →, the page dots and a click on a tile all *browse*;
-  only **Select** (or Return) changes what the overlay uses. You can look at all 23 without changing anything, which
+  only **Select** (or Return) changes what the overlay uses. You can look at all 24 without changing anything, which
   makes exploring safe.
 - **Recognition over recall.** You choose a style by watching it, with your own song if one is playing, not by reading
   its name. The tiles are real frames of each style, not illustrations.
@@ -320,7 +320,7 @@ everything pinned before 0.4.1 carried over without a migration step.
 
 ### The settings pill and its panels
 
-The four lyric settings (Size, Font, Lock Screen, Aesthetics) belong to the thing being previewed, not to the window
+The five lyric settings (Size, Font, Clock, Lock Screen, Aesthetics) belong to the thing being previewed, not to the window
 frame, so they float over the page like a dock, 20 points above the bottom edge. The labels are words, not icons:
 "Lock Screen" says more than any glyph would. Each panel opens over its own button (proximity: the control and its
 result are together), one at a time. Closing is forgiving: click the button again, click another one, click anywhere
@@ -393,8 +393,8 @@ playing. It starts 1.3 s into the demo, part-way through a line, so there are wo
 
 ## Accessibility
 
-- **Reduce Motion** is honoured in the window (still hero, fading panels, cross-faded pill and card) and in 14 of the
-  23 styles. The nine kinetic and motion styles that keep their motion (Ship, Fisheye, Visual, Fisheye Visual,
+- **Reduce Motion** is honoured in the window (still hero, fading panels, cross-faded pill and card) and in 15 of the
+  24 styles. The nine kinetic and motion styles that keep their motion (Ship, Fisheye, Visual, Fisheye Visual,
   Codestyle, Codestyle Visual, Branches, Web, Constellation) are listed in the
   [table in STYLES.md](STYLES.md#at-a-glance); bringing them in line is open work.
 - **Readable over anything.** Shadows or opaque surfaces on every style, and lifted album-cover colours (see
@@ -432,6 +432,7 @@ expected.
 | [Fisheye](STYLES.md#fisheye) | Focal point: three words, the middle swollen | Each word pushes the stack up; tipped rows suggest a lens |
 | [Visual](STYLES.md#visual) | Dual coding: a word and its picture | Faint backdrop picture cross-fades per word |
 | [Fisheye Visual](STYLES.md#fisheye-visual) | Every look is one click | As Fisheye, plus pictures |
+| [Aeroplane](STYLES.md#aeroplane) | Forward depth: upcoming words approach in sync with song time | Back-to-front glide, sway and beat pulse |
 | [Stretch](STYLES.md#stretch) | Expressive typography: the vowel is the note | Held letters slide out one every 0.2 s |
 | [Ransom Note](STYLES.md#ransom-note) | Contrast between neighbours; collage | Scraps slap down, squash and settle |
 | [Ink](STYLES.md#ink) | Duration made visible: a long note is a slow hand | The pen traces each letter over the sung time |

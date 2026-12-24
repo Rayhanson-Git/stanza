@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreImage
 
 /// Pure colour maths, covered by SelfCheck.swift.
 enum AccentExtractor {
@@ -90,53 +91,103 @@ enum AccentExtractor {
 /// keeps a small palette for the styles that tint their cards with the cover.
 final class ArtworkColorSync: ObservableObject {
     @Published private(set) var palette: [NSColor]?
+    @Published private(set) var blurredBackdrop: NSImage?
+    @Published private(set) var rawBackdrop: NSImage?
+    @Published private(set) var backdropTrack: Track?
     private let monitor: NowPlayingMonitor
     private let settings: AppSettings
     private var observers: Set<AnyCancellable> = []
     private var loadedTrack: Track?
+    private var loadedBackdropTrack: Track?
     private var loadingTrack: Track?
     private var accent: NSColor?
+
+    private static let blurContext = CIContext(options: [.cacheIntermediates: false])
+    static let backdropMaxDimension = 256
+    static let backdropBlurRadius = 22.0
+    static let softBackdropMaxDimension = 512
+    static let softBackdropBlurRadius = 9.0
 
     init(monitor: NowPlayingMonitor, settings: AppSettings) {
         self.monitor = monitor
         self.settings = settings
         monitor.$track.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sync() }.store(in: &observers)
-        settings.$autoSyncColors.removeDuplicates().combineLatest(settings.$style.removeDuplicates())
+        settings.$autoSyncColors.removeDuplicates()
+            .combineLatest(settings.$style.removeDuplicates(), settings.$albumBackdrop.removeDuplicates())
             .receive(on: DispatchQueue.main).sink { [weak self] _ in self?.sync() }.store(in: &observers)
     }
 
     /// Artwork is only fetched when something will use it.
-    private var isNeeded: Bool { settings.autoSyncColors || settings.style.usesArtworkPalette }
+    private var isNeeded: Bool { settings.autoSyncColors || settings.style.usesArtworkPalette || settings.albumBackdrop }
 
     private func sync() {
         guard let track = monitor.track else {
             palette = nil
+            blurredBackdrop = nil
+            rawBackdrop = nil
+            backdropTrack = nil
             loadedTrack = nil
+            loadedBackdropTrack = nil
+            loadingTrack = nil
             return
         }
-        if loadedTrack == track { return applyAccent() }
-        if palette != nil { palette = nil }
+        let wantBackdrop = settings.albumBackdrop
+        // Keep the current track's cover cached when toggled off so the lock-screen button keeps showing it,
+        // but clear stale artwork if the track changes while Album Cover Backdrop is off.
+        if !wantBackdrop && backdropTrack != track {
+            if blurredBackdrop != nil { blurredBackdrop = nil }
+            if rawBackdrop != nil { rawBackdrop = nil }
+            if backdropTrack != nil { backdropTrack = nil }
+            loadedBackdropTrack = nil
+        }
+        let colorsReady = loadedTrack == track
+        let backdropReady = !wantBackdrop || loadedBackdropTrack == track
+        if colorsReady && backdropReady { return applyAccent() }
+        if !colorsReady && palette != nil { palette = nil }
         guard isNeeded, loadingTrack != track, let player = monitor.player else { return }
         loadingTrack = track
         let probe = monitor.probe
         probe.queue.async { [weak self] in
             let artwork = probe.artwork(player: player)
-            Task { @MainActor [weak self] in
-                let image = await Self.image(from: artwork)
-                self?.finish(track, accent: image.flatMap(AccentExtractor.accent(of:)), palette: image.flatMap(AccentExtractor.palette(of:)))
+            Task.detached(priority: .userInitiated) { [weak self] in
+                let processed = await Self.processArtwork(artwork, wantBackdrop: wantBackdrop)
+                await MainActor.run { [weak self] in
+                    self?.finish(track, accent: processed.accent, palette: processed.palette,
+                                 backdrop: processed.backdrop, rawBackdrop: processed.rawBackdrop,
+                                 includedBackdrop: wantBackdrop)
+                }
             }
         }
     }
 
-    private func finish(_ track: Track, accent: NSColor?, palette: [NSColor]?) {
+    private func finish(_ track: Track, accent: NSColor?, palette: [NSColor]?,
+                        backdrop: CGImage?, rawBackdrop: CGImage?, includedBackdrop: Bool) {
         if loadingTrack == track { loadingTrack = nil }
         // Ignore a result that arrives after the track changed.
         guard monitor.track == track else { return }
         loadedTrack = track
         self.accent = accent
         self.palette = palette
+        if includedBackdrop && settings.albumBackdrop {
+            loadedBackdropTrack = track
+            if let primary = backdrop ?? rawBackdrop {
+                blurredBackdrop = NSImage(cgImage: primary, size: NSSize(width: primary.width, height: primary.height))
+                if let rawBackdrop {
+                    self.rawBackdrop = NSImage(cgImage: rawBackdrop, size: NSSize(width: rawBackdrop.width, height: rawBackdrop.height))
+                } else {
+                    self.rawBackdrop = blurredBackdrop
+                }
+                backdropTrack = track
+            } else {
+                blurredBackdrop = nil
+                self.rawBackdrop = nil
+                backdropTrack = nil
+            }
+        }
         log(accent.map { "album art: accent \($0.hexString), \(palette?.count ?? 0) card colours" } ?? "album art: no usable artwork for current track")
         applyAccent()
+        // If albumBackdrop was turned on while a colours-only fetch was already in flight, run again for the backdrop.
+        if settings.albumBackdrop && loadedBackdropTrack != track { sync() }
     }
 
     private func applyAccent() {
@@ -147,6 +198,47 @@ final class ArtworkColorSync: ObservableObject {
 
     /// The address comes from the player, so only the web is allowed: URLSession would also read `file:` URLs.
     static func isFetchable(_ url: URL) -> Bool { url.scheme?.lowercased() == "https" }
+
+    /// Downscales to at most `maxDimension` on the longest side and applies a clamped Gaussian blur.
+    static func makeBlurredBackdrop(from image: CGImage,
+                                    maxDimension: Int = backdropMaxDimension,
+                                    radius: Double = backdropBlurRadius) -> CGImage? {
+        guard let scaled = downscale(image, maxDimension: maxDimension) else { return nil }
+        return applyClampedBlur(to: scaled, radius: radius)
+    }
+
+    private static func applyClampedBlur(to image: CGImage, radius: Double) -> CGImage? {
+        let input = CIImage(cgImage: image)
+        let extent = input.extent
+        let blurred = input.clampedToExtent()
+            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
+            .cropped(to: extent)
+        return blurContext.createCGImage(blurred, from: extent)
+    }
+
+    private static func downscale(_ image: CGImage, maxDimension: Int) -> CGImage? {
+        let sourceWidth = image.width, sourceHeight = image.height
+        guard sourceWidth > 0, sourceHeight > 0 else { return nil }
+        let longest = CGFloat(max(sourceWidth, sourceHeight))
+        let scale = min(1, CGFloat(maxDimension) / longest)
+        let width = max(1, Int((CGFloat(sourceWidth) * scale).rounded()))
+        let height = max(1, Int((CGFloat(sourceHeight) * scale).rounded()))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
+    }
+
+    private static func processArtwork(_ artwork: Artwork?, wantBackdrop: Bool) async -> (accent: NSColor?, palette: [NSColor]?, backdrop: CGImage?, rawBackdrop: CGImage?) {
+        let image = await image(from: artwork)
+        let accent = image.flatMap(AccentExtractor.accent(of:))
+        let palette = image.flatMap(AccentExtractor.palette(of:))
+        let raw = wantBackdrop ? image.flatMap { downscale($0, maxDimension: softBackdropMaxDimension) } : nil
+        let backdrop = raw.flatMap { applyClampedBlur(to: $0, radius: softBackdropBlurRadius) }
+        return (accent, palette, backdrop, raw)
+    }
 
     private static func image(from artwork: Artwork?) async -> CGImage? {
         let data: Data?

@@ -161,7 +161,7 @@ struct GalleryTopBar: View {
     }
 }
 
-/// The four lyric settings in a slim glass capsule floating at the bottom centre. Each button reports where
+/// The five lyric settings in a slim glass capsule floating at the bottom centre. Each button reports where
 /// it is, so its panel can unfold from it.
 struct GallerySettingsBar: View {
     static let bottomInset: CGFloat = 20

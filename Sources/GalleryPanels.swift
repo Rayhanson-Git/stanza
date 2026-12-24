@@ -37,6 +37,7 @@ struct GalleryPanel: View {
         switch menu {
         case .size: SizePanel(settings: model.settings)
         case .font: FontPanel(settings: model.settings, hover: model.hover)
+        case .clock: ClockPanel(settings: model.settings, hover: model.hover)
         case .lockScreen: LockScreenPanel(settings: model.settings)
         case .aesthetics: AestheticsPanel(settings: model.settings, hover: model.hover)
         case .spotify, .music: EmptyView() // drawn by PlayerDock
@@ -105,6 +106,39 @@ struct FontPanel: View {
     }
 }
 
+struct ClockPanel: View {
+    @ObservedObject var settings: AppSettings
+    let hover: GalleryHover
+
+    var body: some View {
+        let now = Date()
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(LockClockStyle.allCases, id: \.self) { clock in
+                PanelRow(id: "clock.\(clock.rawValue)", selected: settings.clockStyle == clock, hover: hover) {
+                    settings.clockStyle = clock
+                } content: {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(clock.rawValue)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Text(clock.subtitle)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    Spacer(minLength: 6)
+                    LockClockView(style: clock, date: now, compact: true)
+                    if settings.clockStyle == clock {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.leading, 4)
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct LockScreenPanel: View {
     @ObservedObject var settings: AppSettings
 
@@ -114,6 +148,40 @@ struct LockScreenPanel: View {
                           isOn: $settings.showWhenUnlocked)
             SettingSwitch(title: "Stop the screen sleeping", detail: "Only while a song is playing.",
                           isOn: $settings.keepScreenAwake)
+            SettingSwitch(title: "Album Cover Backdrop", detail: "Full-bleed album art with adjustable visibility, blur, and clock on the lock screen.",
+                          isOn: $settings.albumBackdrop)
+            SettingSwitch(title: "Supersonic speed lines", detail: "Airflow streaks appear automatically during fast lyrics.",
+                          isOn: $settings.supersonicEffect)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Cover visibility").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        Spacer()
+                        Text("\(Int((settings.backdropOpacity * 100).rounded()))%")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    Slider(value: $settings.backdropOpacity, in: AppSettings.backdropOpacityRange) { Text("Cover visibility") }
+                        .adjustsWithScroll($settings.backdropOpacity, in: AppSettings.backdropOpacityRange)
+                        .labelsHidden()
+                        .tint(.white)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Cover blur").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        Spacer()
+                        Text("\(Int(settings.backdropBlur.rounded()))")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    Slider(value: $settings.backdropBlur, in: AppSettings.backdropBlurRange) { Text("Cover blur") }
+                        .adjustsWithScroll($settings.backdropBlur, in: AppSettings.backdropBlurRange)
+                        .labelsHidden()
+                        .tint(.white)
+                }
+            }
+            .opacity(settings.albumBackdrop ? 1 : 0.4)
+            .disabled(!settings.albumBackdrop)
             PanelRule()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Displays").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))

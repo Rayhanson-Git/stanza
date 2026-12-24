@@ -73,6 +73,85 @@ func runSelfCheck() {
     let accent = artwork.cgImage(forProposedRect: nil, context: nil, hints: nil).flatMap(AccentExtractor.accent(of:))
     check((accent?.redComponent ?? 0) > 0.7 && (accent?.greenComponent ?? 1) < 0.3, "accent prefers the vivid colour over the larger grey area")
 
+    // Blurred backdrop generation: downscales preserving aspect ratio, never upscales, blurs sharp edges, keeps opaque edges.
+    func solidSplitImage(width: Int, height: Int) -> CGImage? {
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: width / 2, height: height))
+        ctx.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        ctx.fill(CGRect(x: width / 2, y: 0, width: width - width / 2, height: height))
+        return ctx.makeImage()
+    }
+    func pixel(of image: CGImage, x: Int, y: Int) -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8)? {
+        guard let data = image.dataProvider?.data, let ptr = CFDataGetBytePtr(data) else { return nil }
+        let bpp = image.bitsPerPixel / 8
+        let offset = y * image.bytesPerRow + x * bpp
+        return (ptr[offset], ptr[offset + 1], ptr[offset + 2], ptr[offset + 3])
+    }
+    if let large = solidSplitImage(width: 600, height: 300),
+       let blurredLarge = ArtworkColorSync.makeBlurredBackdrop(from: large) {
+        check(blurredLarge.width == ArtworkColorSync.backdropMaxDimension && blurredLarge.height == 128,
+              "backdrop: large image downscales preserving aspect ratio to max \(ArtworkColorSync.backdropMaxDimension)px")
+    } else {
+        check(false, "backdrop: failed to generate blurred backdrop for 600x300 input")
+    }
+    if let hd = solidSplitImage(width: 800, height: 400),
+       let soft = ArtworkColorSync.makeBlurredBackdrop(from: hd,
+                                                       maxDimension: ArtworkColorSync.softBackdropMaxDimension,
+                                                       radius: ArtworkColorSync.softBackdropBlurRadius) {
+        check(soft.width == ArtworkColorSync.softBackdropMaxDimension && soft.height == 256,
+              "backdrop: soft-focus preset preserves detail up to \(ArtworkColorSync.softBackdropMaxDimension)px")
+        let corner = pixel(of: soft, x: 0, y: 0)
+        check((corner?.a ?? 0) == 255, "backdrop: soft-focus preset keeps edge pixels opaque")
+    } else {
+        check(false, "backdrop: failed to generate soft-focus backdrop for 800x400 input")
+    }
+    if let small = solidSplitImage(width: 64, height: 64),
+       let blurredSmall = ArtworkColorSync.makeBlurredBackdrop(from: small, radius: 12) {
+        check(blurredSmall.width == 64 && blurredSmall.height == 64, "backdrop: small image is not upscaled")
+        let boundary = pixel(of: blurredSmall, x: 32, y: 32)
+        let corner = pixel(of: blurredSmall, x: 0, y: 0)
+        check((boundary?.r ?? 0) > 40 && (boundary?.b ?? 0) > 40, "backdrop: Gaussian blur blends across a sharp boundary")
+        check((corner?.a ?? 0) == 255, "backdrop: clampedToExtent keeps edge pixels opaque")
+    } else {
+        check(false, "backdrop: failed to generate blurred backdrop for 64x64 input")
+    }
+    check(LockClockStyle.allCases.count == 10, "clock: exposes exactly 10 digital lock-screen clock styles")
+    check(GalleryMenu.lyricSettings.contains(.clock) && Diagnostics.galleryViews.contains("clock"),
+          "clock: exposed in bottom settings bar and --render-gallery views")
+    check(LockClockFormat.timeString(hour: 0, minute: 5, use24Hour: false) == "12:05"
+          && LockClockFormat.timeString(hour: 0, minute: 5, use24Hour: true) == "00:05"
+          && LockClockFormat.timeString(hour: 12, minute: 30, use24Hour: false) == "12:30"
+          && LockClockFormat.timeString(hour: 13, minute: 7, use24Hour: false) == "1:07"
+          && LockClockFormat.timeString(hour: 13, minute: 7, use24Hour: true) == "13:07",
+          "clock: 12h and 24h midnight/noon/afternoon formatting is exact")
+    check(OverlayController.shouldShowToggle(locked: true, idle: false, yielding: false)
+          && !OverlayController.shouldShowToggle(locked: false, idle: false, yielding: false)
+          && !OverlayController.shouldShowToggle(locked: true, idle: true, yielding: false)
+          && !OverlayController.shouldShowToggle(locked: true, idle: false, yielding: true),
+          "overlay: lock-screen toggle button shows only when locked, active, and not yielding")
+    let slowWords = (0..<4).map { TimedWord(text: "slow\($0)", start: Double($0) * 0.8, end: Double($0) * 0.8 + 0.6, line: 0) }
+    let midWords = (0..<14).map { TimedWord(text: "mid\($0)", start: Double($0) * 0.22, end: Double($0) * 0.22 + 0.2, line: 0) }
+    let fastWords = (0..<24).map { TimedWord(text: "fast\($0)", start: Double($0) * 0.14, end: Double($0) * 0.14 + 0.12, line: 0) }
+    check(SupersonicSpeed.intensity(in: nil, at: 0) == 0,
+          "supersonic: missing lyrics keep airflow intensity at zero")
+    check(SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: slowWords), at: 1.5) == 0,
+          "supersonic: slow lyrics keep airflow intensity at zero")
+    let midIntensity = SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: midWords), at: 1.5)
+    check(midIntensity > 0 && midIntensity < 1,
+          "supersonic: moderate-fast lyrics ramp smoothly between 0 and 1")
+    check(SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: fastWords), at: 1.6) == 1,
+          "supersonic: rapid lyrics trigger full supersonic airflow intensity")
+    let negProgress = SupersonicLinesView.particleProgress(clock: -12.3, phase: 0.1, speed: 0.4)
+    check(negProgress >= 0 && negProgress < 1,
+          "supersonic: particle progress stays normalized in [0, 1) even for negative clock values")
+    let pA = SupersonicLinesView.particleProgress(clock: 819_832_000.0, phase: 0.37, speed: 0.4)
+    let pB = SupersonicLinesView.particleProgress(clock: 819_832_000.016, phase: 0.37, speed: 0.4)
+    check(abs(pB - pA - 0.0064) < 0.0005,
+          "supersonic: particle progress advances continuously at live wall-clock timestamps")
+
     // Word pictures
     check(WordVisuals.key("Burnin'") == "burnin" && WordVisuals.variants("burning").contains("burn") && WordVisuals.variants("eyes").contains("eye")
           && WordVisuals.variants("stopped").contains("stop"), "word stems")
