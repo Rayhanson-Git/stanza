@@ -118,6 +118,17 @@ func runSelfCheck() {
     } else {
         check(false, "backdrop: failed to generate blurred backdrop for 64x64 input")
     }
+    check(LockClockStyle.allCases.count == 10, "clock: exposes exactly 10 digital lock-screen clock styles")
+    check(GalleryMenu.lyricSettings.contains(.clock) && Diagnostics.galleryViews.contains("clock"),
+          "clock: exposed in bottom settings bar and --render-gallery views")
+    let slowWords = (0..<4).map { TimedWord(text: "slow\($0)", start: Double($0) * 0.8, end: Double($0) * 0.8 + 0.6, line: 0) }
+    let fastWords = (0..<24).map { TimedWord(text: "fast\($0)", start: Double($0) * 0.14, end: Double($0) * 0.14 + 0.12, line: 0) }
+    check(SupersonicSpeed.intensity(in: nil, at: 0) == 0,
+          "supersonic: missing lyrics keep airflow intensity at zero")
+    check(SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: slowWords), at: 1.5) == 0,
+          "supersonic: slow lyrics keep airflow intensity at zero")
+    check(SupersonicSpeed.intensity(in: TimedLyrics(tier: .wordLevel, words: fastWords), at: 1.6) == 1,
+          "supersonic: rapid lyrics trigger full supersonic airflow intensity")
 
     // Word pictures
     check(WordVisuals.key("Burnin'") == "burnin" && WordVisuals.variants("burning").contains("burn") && WordVisuals.variants("eyes").contains("eye")

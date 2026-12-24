@@ -3,10 +3,10 @@ import SwiftUI
 
 /// The window's panels. Only one is open at a time.
 enum GalleryMenu: String, CaseIterable {
-    case size, font, lockScreen, aesthetics, spotify, music, settings, about
+    case size, font, clock, lockScreen, aesthetics, spotify, music, settings, about
 
     /// The lyric settings in the bar at the bottom centre; the players and Settings sit at the top right.
-    static let lyricSettings: [GalleryMenu] = [.size, .font, .lockScreen, .aesthetics]
+    static let lyricSettings: [GalleryMenu] = [.size, .font, .clock, .lockScreen, .aesthetics]
 
     /// Unfolds above its button in the bottom bar; every other panel opens at the top right.
     var hangsFromBottomBar: Bool { Self.lyricSettings.contains(self) }
@@ -17,6 +17,7 @@ enum GalleryMenu: String, CaseIterable {
         switch self {
         case .size: return "Size"
         case .font: return "Font"
+        case .clock: return "Clock"
         case .lockScreen: return "Lock Screen"
         case .aesthetics: return "Aesthetics"
         case .spotify: return Player.spotify.displayName

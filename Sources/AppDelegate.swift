@@ -20,10 +20,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private lazy var engine = LyricEngine(monitor: monitor, settings: settings)
     private lazy var colorSync = ArtworkColorSync(monitor: monitor, settings: settings)
-    private lazy var overlays = OverlayController(settings: settings) { [engine, monitor, settings, colorSync, presence] display in
-        AnyView(LyricOverlayView(engine: engine, monitor: monitor, settings: settings, artwork: colorSync,
-                                 presence: presence, display: display))
-    }
+    private lazy var overlays = OverlayController(
+        settings: settings,
+        makeContent: { [engine, monitor, settings, colorSync, presence] display in
+            AnyView(LyricOverlayView(engine: engine, monitor: monitor, settings: settings, artwork: colorSync,
+                                     presence: presence, display: display))
+        },
+        makeToggleContent: { [settings, colorSync, presence] in
+            AnyView(BackdropToggleButton(settings: settings, artwork: colorSync, presence: presence))
+        }
+    )
     private lazy var gallery = GalleryWindowController { [settings, engine, monitor, playerLink, updater] in
         GalleryModel(settings: settings, engine: engine, monitor: monitor, playerLink: playerLink, updater: updater)
     }
@@ -31,9 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var placement = LyricPlacement(settings: settings,
                                                 raiseAboveLyrics: { [weak self] card in self?.overlays.raiseAboveLyrics(card) },
                                                 slideLyrics: { [weak self] share in self?.overlays.slide(by: share) })
-    /// Puts the lyrics away once nothing has played for `idleDelay` seconds.
+    /// Short skip grace before turning off the display when music pauses or stops.
     private var idleTimer: DispatchWorkItem?
-    private static let idleDelay = 5.0
+    private static let idleDelay = 0.4
     private var observers: Set<AnyCancellable> = []
     private weak var textScaleSlider: SizeSlider?
 
@@ -117,12 +123,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         overlays.applyVisibility(locked: locked)
     }
 
-    /// Music stopped: put the lyrics away after a while instead of leaving the paused line on screen. Playing
-    /// again brings them back at once.
+    /// Automatically turns the lyrics display ON when music starts playing, and turns it OFF
+    /// promptly when music stops or pauses (with a brief skip grace so track changes do not blink).
     private func playingChanged(_ playing: Bool) {
         idleTimer?.cancel()
-        guard !playing else {
+        if playing {
             if presence.idle { presence.idle = false }
+            if presence.lockScreenHidden { presence.lockScreenHidden = false }
+            overlays.applyVisibility(locked: isLocked)
+            return
+        }
+        guard monitor.track != nil else {
+            if !presence.idle { presence.idle = true }
             return
         }
         let timer = DispatchWorkItem { [weak self] in self?.presence.idle = true }

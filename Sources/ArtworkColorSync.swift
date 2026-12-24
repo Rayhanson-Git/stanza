@@ -132,7 +132,9 @@ final class ArtworkColorSync: ObservableObject {
             return
         }
         let wantBackdrop = settings.albumBackdrop
-        if !wantBackdrop {
+        // Keep the current track's cover cached when toggled off so the lock-screen button keeps showing it,
+        // but clear stale artwork if the track changes while Album Cover Backdrop is off.
+        if !wantBackdrop && backdropTrack != track {
             if blurredBackdrop != nil { blurredBackdrop = nil }
             if rawBackdrop != nil { rawBackdrop = nil }
             if backdropTrack != nil { backdropTrack = nil }

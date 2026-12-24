@@ -48,14 +48,19 @@ final class OverlayController {
 
     private let settings: AppSettings
     private let makeContent: (UInt32) -> AnyView
+    private let makeToggleContent: (() -> AnyView)?
     private let lockScreenSpace = LockScreenSpace()
     private var windows: [UInt32: NSWindow] = [:]
+    private var toggleWindows: [UInt32: NSWindow] = [:]
     /// The display whose overlay steps aside while the Stanza window is in use on it.
     var yieldingDisplay: UInt32?
 
-    init(settings: AppSettings, makeContent: @escaping (UInt32) -> AnyView) {
+    init(settings: AppSettings,
+         makeContent: @escaping (UInt32) -> AnyView,
+         makeToggleContent: (() -> AnyView)? = nil) {
         self.settings = settings
         self.makeContent = makeContent
+        self.makeToggleContent = makeToggleContent
         if lockScreenSpace == nil { log("lock screen: private window-server calls unavailable, overlay will only show when unlocked") }
     }
 
@@ -72,12 +77,24 @@ final class OverlayController {
             window.orderOut(nil)
             windows[id] = nil
         }
+        for (id, window) in toggleWindows where wanted[id] == nil {
+            window.orderOut(nil)
+            toggleWindows[id] = nil
+        }
         for (id, screen) in wanted {
             if let window = windows[id] {
                 window.setFrame(screen.frame, display: true)
             } else {
                 windows[id] = makeWindow(on: screen, id: id)
                 log("overlay created for display \(id) (\(screen.localizedName))")
+            }
+            if let makeToggleContent {
+                let frame = toggleFrame(on: screen)
+                if let toggle = toggleWindows[id] {
+                    toggle.setFrame(frame, display: true)
+                } else {
+                    toggleWindows[id] = makeToggleWindow(on: screen, frame: frame, content: makeToggleContent())
+                }
             }
         }
         applyVisibility(locked: locked)
@@ -112,11 +129,43 @@ final class OverlayController {
         for (id, window) in windows {
             guard locked || settings.showWhenUnlocked, id != yieldingDisplay else {
                 window.orderOut(nil)
+                toggleWindows[id]?.orderOut(nil)
                 continue
             }
             lockScreenSpace?.adopt(window)
             window.orderFrontRegardless()
+            // The circular bottom-right album-cover toggle button is shown on the lock screen only.
+            if let toggle = toggleWindows[id] {
+                if locked {
+                    lockScreenSpace?.adopt(toggle)
+                    toggle.orderFrontRegardless()
+                } else {
+                    toggle.orderOut(nil)
+                }
+            }
         }
+    }
+
+    private func toggleFrame(on screen: NSScreen) -> NSRect {
+        let size: CGFloat = 56
+        let margin: CGFloat = 24
+        return NSRect(x: screen.frame.maxX - size - margin, y: screen.frame.minY + margin, width: size, height: size)
+    }
+
+    private func makeToggleWindow(on screen: NSScreen, frame: NSRect, content: AnyView) -> NSWindow {
+        let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.isMovable = false
+        window.ignoresMouseEvents = false
+        window.isReleasedWhenClosed = false
+        window.canBecomeVisibleWithoutLogin = true
+        window.level = NSWindow.Level(rawValue: Self.level.rawValue + 1)
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        window.contentView = NSHostingView(rootView: content)
+        window.setFrame(frame, display: true)
+        return window
     }
 
     private func makeWindow(on screen: NSScreen, id: UInt32) -> NSWindow {

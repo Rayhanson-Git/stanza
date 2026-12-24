@@ -73,6 +73,7 @@ final class AppSettings: ObservableObject {
         static let autoSyncColors = "autoSyncColors", keepScreenAwake = "keepScreenAwake"
         static let showWhenUnlocked = "showWhenUnlocked", albumBackdrop = "albumBackdrop", disabledDisplays = "disabledDisplays"
         static let backdropOpacity = "backdropOpacity", backdropBlur = "backdropBlur"
+        static let clockStyle = "lockClockStyle", supersonicEffect = "supersonicEffect"
         static let mapIn3D = "mapIn3D", mapFillsDisplay = "mapFillsDisplay"
         static let pinnedStyles = "pinnedStyles", onboardingDone = "onboardingDone"
         static let lyricOffsetX = "lyricOffsetX", lyricOffsetY = "lyricOffsetY"
@@ -91,6 +92,8 @@ final class AppSettings: ObservableObject {
     @Published var albumBackdrop: Bool { didSet { defaults.set(albumBackdrop, forKey: Key.albumBackdrop) } }
     @Published var backdropOpacity: Double { didSet { defaults.set(backdropOpacity, forKey: Key.backdropOpacity) } }
     @Published var backdropBlur: Double { didSet { defaults.set(backdropBlur, forKey: Key.backdropBlur) } }
+    @Published var clockStyle: LockClockStyle { didSet { defaults.set(clockStyle.rawValue, forKey: Key.clockStyle) } }
+    @Published var supersonicEffect: Bool { didSet { defaults.set(supersonicEffect, forKey: Key.supersonicEffect) } }
     /// Map style: tilt the city in 3D, or look straight down.
     @Published var mapIn3D: Bool { didSet { defaults.set(mapIn3D, forKey: Key.mapIn3D) } }
     /// Map style: make the whole display the map, or keep it a rounded window.
@@ -152,6 +155,8 @@ final class AppSettings: ObservableObject {
         albumBackdrop = bool(Key.albumBackdrop, default: true)
         backdropOpacity = clamped(Key.backdropOpacity, Self.backdropOpacityRange, default: 0.75)
         backdropBlur = clamped(Key.backdropBlur, Self.backdropBlurRange, default: 5.0)
+        clockStyle = defaults.string(forKey: Key.clockStyle).flatMap(LockClockStyle.init(rawValue:)) ?? .liquidRetina
+        supersonicEffect = bool(Key.supersonicEffect, default: true)
         mapIn3D = bool(Key.mapIn3D, default: true)
         mapFillsDisplay = bool(Key.mapFillsDisplay, default: false)
         autoSyncColors = bool(Key.autoSyncColors, default: false)
