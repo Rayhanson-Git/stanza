@@ -65,11 +65,14 @@ final class AppSettings: ObservableObject {
     static let textScaleRange = 0.25...1.5
     /// Seconds added to the lyric clock; positive shows lyrics earlier.
     static let syncOffsetRange = -1.0...1.0
+    static let backdropOpacityRange = 0.0...1.0
+    static let backdropBlurRange = 0.0...24.0
 
     private enum Key {
         static let style = "lyricStyle", font = "lyricFont", textScale = "textScale", syncOffset = "syncOffset"
         static let autoSyncColors = "autoSyncColors", keepScreenAwake = "keepScreenAwake"
         static let showWhenUnlocked = "showWhenUnlocked", albumBackdrop = "albumBackdrop", disabledDisplays = "disabledDisplays"
+        static let backdropOpacity = "backdropOpacity", backdropBlur = "backdropBlur"
         static let mapIn3D = "mapIn3D", mapFillsDisplay = "mapFillsDisplay"
         static let pinnedStyles = "pinnedStyles", onboardingDone = "onboardingDone"
         static let lyricOffsetX = "lyricOffsetX", lyricOffsetY = "lyricOffsetY"
@@ -86,6 +89,8 @@ final class AppSettings: ObservableObject {
     @Published var keepScreenAwake: Bool { didSet { defaults.set(keepScreenAwake, forKey: Key.keepScreenAwake) } }
     @Published var showWhenUnlocked: Bool { didSet { defaults.set(showWhenUnlocked, forKey: Key.showWhenUnlocked) } }
     @Published var albumBackdrop: Bool { didSet { defaults.set(albumBackdrop, forKey: Key.albumBackdrop) } }
+    @Published var backdropOpacity: Double { didSet { defaults.set(backdropOpacity, forKey: Key.backdropOpacity) } }
+    @Published var backdropBlur: Double { didSet { defaults.set(backdropBlur, forKey: Key.backdropBlur) } }
     /// Map style: tilt the city in 3D, or look straight down.
     @Published var mapIn3D: Bool { didSet { defaults.set(mapIn3D, forKey: Key.mapIn3D) } }
     /// Map style: make the whole display the map, or keep it a rounded window.
@@ -145,6 +150,8 @@ final class AppSettings: ObservableObject {
         keepScreenAwake = bool(Key.keepScreenAwake, default: true)
         showWhenUnlocked = bool(Key.showWhenUnlocked, default: true)
         albumBackdrop = bool(Key.albumBackdrop, default: true)
+        backdropOpacity = clamped(Key.backdropOpacity, Self.backdropOpacityRange, default: 0.75)
+        backdropBlur = clamped(Key.backdropBlur, Self.backdropBlurRange, default: 5.0)
         mapIn3D = bool(Key.mapIn3D, default: true)
         mapFillsDisplay = bool(Key.mapFillsDisplay, default: false)
         autoSyncColors = bool(Key.autoSyncColors, default: false)

@@ -114,8 +114,32 @@ struct LockScreenPanel: View {
                           isOn: $settings.showWhenUnlocked)
             SettingSwitch(title: "Stop the screen sleeping", detail: "Only while a song is playing.",
                           isOn: $settings.keepScreenAwake)
-            SettingSwitch(title: "Album Cover Backdrop", detail: "Blurred, foggy album art behind lock-screen lyrics.",
+            SettingSwitch(title: "Album Cover Backdrop", detail: "Visible album art with liquid glass effect on the lock screen.",
                           isOn: $settings.albumBackdrop)
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Cover visibility").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        Spacer()
+                        Text("\(Int((settings.backdropOpacity * 100).rounded()))%")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    Slider(value: $settings.backdropOpacity, in: AppSettings.backdropOpacityRange)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Cover blur").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        Spacer()
+                        Text("\(Int(settings.backdropBlur.rounded()))")
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white.opacity(0.55))
+                    }
+                    Slider(value: $settings.backdropBlur, in: AppSettings.backdropBlurRange)
+                }
+            }
+            .opacity(settings.albumBackdrop ? 1 : 0.4)
+            .disabled(!settings.albumBackdrop)
             PanelRule()
             VStack(alignment: .leading, spacing: 10) {
                 Text("Displays").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))

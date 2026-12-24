@@ -92,6 +92,7 @@ enum AccentExtractor {
 final class ArtworkColorSync: ObservableObject {
     @Published private(set) var palette: [NSColor]?
     @Published private(set) var blurredBackdrop: NSImage?
+    @Published private(set) var rawBackdrop: NSImage?
     @Published private(set) var backdropTrack: Track?
     private let monitor: NowPlayingMonitor
     private let settings: AppSettings
@@ -123,6 +124,7 @@ final class ArtworkColorSync: ObservableObject {
         guard let track = monitor.track else {
             palette = nil
             blurredBackdrop = nil
+            rawBackdrop = nil
             backdropTrack = nil
             loadedTrack = nil
             loadedBackdropTrack = nil
@@ -132,6 +134,7 @@ final class ArtworkColorSync: ObservableObject {
         let wantBackdrop = settings.albumBackdrop
         if !wantBackdrop {
             if blurredBackdrop != nil { blurredBackdrop = nil }
+            if rawBackdrop != nil { rawBackdrop = nil }
             if backdropTrack != nil { backdropTrack = nil }
             loadedBackdropTrack = nil
         }
@@ -148,14 +151,15 @@ final class ArtworkColorSync: ObservableObject {
                 let processed = await Self.processArtwork(artwork, wantBackdrop: wantBackdrop)
                 await MainActor.run { [weak self] in
                     self?.finish(track, accent: processed.accent, palette: processed.palette,
-                                 backdrop: processed.backdrop, includedBackdrop: wantBackdrop)
+                                 backdrop: processed.backdrop, rawBackdrop: processed.rawBackdrop,
+                                 includedBackdrop: wantBackdrop)
                 }
             }
         }
     }
 
     private func finish(_ track: Track, accent: NSColor?, palette: [NSColor]?,
-                        backdrop: CGImage?, includedBackdrop: Bool) {
+                        backdrop: CGImage?, rawBackdrop: CGImage?, includedBackdrop: Bool) {
         if loadingTrack == track { loadingTrack = nil }
         // Ignore a result that arrives after the track changed.
         guard monitor.track == track else { return }
@@ -166,9 +170,15 @@ final class ArtworkColorSync: ObservableObject {
             loadedBackdropTrack = track
             if let backdrop {
                 blurredBackdrop = NSImage(cgImage: backdrop, size: NSSize(width: backdrop.width, height: backdrop.height))
+                if let rawBackdrop {
+                    self.rawBackdrop = NSImage(cgImage: rawBackdrop, size: NSSize(width: rawBackdrop.width, height: rawBackdrop.height))
+                } else {
+                    self.rawBackdrop = blurredBackdrop
+                }
                 backdropTrack = track
             } else {
                 blurredBackdrop = nil
+                self.rawBackdrop = nil
                 backdropTrack = nil
             }
         }
@@ -211,14 +221,30 @@ final class ArtworkColorSync: ObservableObject {
         return blurContext.createCGImage(blurred, from: extent)
     }
 
-    private static func processArtwork(_ artwork: Artwork?, wantBackdrop: Bool) async -> (accent: NSColor?, palette: [NSColor]?, backdrop: CGImage?) {
+    private static func downscale(_ image: CGImage, maxDimension: Int) -> CGImage? {
+        let sourceWidth = image.width, sourceHeight = image.height
+        guard sourceWidth > 0, sourceHeight > 0 else { return nil }
+        let longest = CGFloat(max(sourceWidth, sourceHeight))
+        let scale = min(1, CGFloat(maxDimension) / longest)
+        let width = max(1, Int((CGFloat(sourceWidth) * scale).rounded()))
+        let height = max(1, Int((CGFloat(sourceHeight) * scale).rounded()))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
+    }
+
+    private static func processArtwork(_ artwork: Artwork?, wantBackdrop: Bool) async -> (accent: NSColor?, palette: [NSColor]?, backdrop: CGImage?, rawBackdrop: CGImage?) {
         let image = await image(from: artwork)
         let accent = image.flatMap(AccentExtractor.accent(of:))
         let palette = image.flatMap(AccentExtractor.palette(of:))
+        let raw = wantBackdrop ? image.flatMap { downscale($0, maxDimension: softBackdropMaxDimension) } : nil
         let backdrop = wantBackdrop ? image.flatMap {
             makeBlurredBackdrop(from: $0, maxDimension: softBackdropMaxDimension, radius: softBackdropBlurRadius)
         } : nil
-        return (accent, palette, backdrop)
+        return (accent, palette, backdrop, raw)
     }
 
     private static func image(from artwork: Artwork?) async -> CGImage? {
