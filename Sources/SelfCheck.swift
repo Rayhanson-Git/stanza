@@ -97,6 +97,17 @@ func runSelfCheck() {
     } else {
         check(false, "backdrop: failed to generate blurred backdrop for 600x300 input")
     }
+    if let hd = solidSplitImage(width: 800, height: 400),
+       let soft = ArtworkColorSync.makeBlurredBackdrop(from: hd,
+                                                       maxDimension: ArtworkColorSync.softBackdropMaxDimension,
+                                                       radius: ArtworkColorSync.softBackdropBlurRadius) {
+        check(soft.width == ArtworkColorSync.softBackdropMaxDimension && soft.height == 256,
+              "backdrop: soft-focus preset preserves detail up to \(ArtworkColorSync.softBackdropMaxDimension)px")
+        let corner = pixel(of: soft, x: 0, y: 0)
+        check((corner?.a ?? 0) == 255, "backdrop: soft-focus preset keeps edge pixels opaque")
+    } else {
+        check(false, "backdrop: failed to generate soft-focus backdrop for 800x400 input")
+    }
     if let small = solidSplitImage(width: 64, height: 64),
        let blurredSmall = ArtworkColorSync.makeBlurredBackdrop(from: small, radius: 12) {
         check(blurredSmall.width == 64 && blurredSmall.height == 64, "backdrop: small image is not upscaled")

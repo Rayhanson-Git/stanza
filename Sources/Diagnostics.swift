@@ -101,6 +101,7 @@ func styleView(_ style: LyricStyle, _ context: StyleContext) -> some View {
     case .visual: WordStackStyle(context: context, kind: .visual)
     case .fisheye: WordStackStyle(context: context, kind: .fisheye(icons: false))
     case .fisheyeVisual: WordStackStyle(context: context, kind: .fisheye(icons: true))
+    case .fogLens: FogLensStyle(context: context)
     case .codestyle: CodeStyle(context: context, icons: false)
     case .codestyleVisual: CodeStyle(context: context, icons: true)
     case .branches: BranchesStyle(context: context)

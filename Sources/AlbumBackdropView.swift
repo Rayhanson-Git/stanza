@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Blurred album cover with subtle atmospheric fog and a gentle vignette, drawn behind lyrics on the lock screen.
-/// Semi-translucent so the macOS lock-screen clock and password prompt underneath remain legible.
+/// Soft-focused album cover bathed in desaturated misty frosted-glass fog, drawn behind lyrics on
+/// the lock screen. Semi-translucent so the macOS clock and password prompt remain legible.
 struct AlbumBackdropView: View {
     let image: NSImage
     let track: Track?
@@ -20,51 +20,56 @@ struct AlbumBackdropView: View {
                     Image(nsImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .opacity(0.42)
+                        .saturation(0.18)
+                        .contrast(1.04)
+                        .opacity(0.56)
                         .id(trackID)
                         .transition(.opacity)
                 }
                 .clipped()
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: trackID)
 
-            // Subtle dark scrim keeps bright album covers from washing out white lyrics.
-            Color.black.opacity(0.18)
-
-            // Atmospheric fog: a soft misty veil rising gently from the lower edge.
+            // Creamy neutral frosted-glass haze matching the misty look of the reference video.
             LinearGradient(
                 stops: [
-                    .init(color: .white.opacity(0.05), location: 0.0),
-                    .init(color: .clear, location: 0.35),
-                    .init(color: .white.opacity(0.07), location: 0.72),
-                    .init(color: .white.opacity(0.14), location: 1.0)
+                    .init(color: Color(white: 0.56, opacity: 0.24), location: 0.0),
+                    .init(color: Color(white: 0.52, opacity: 0.16), location: 0.34),
+                    .init(color: Color(white: 0.58, opacity: 0.22), location: 0.72),
+                    .init(color: Color(white: 0.64, opacity: 0.30), location: 1.0)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
             )
 
-            // Soft corner mist wisps for gentle depth without any animated loop.
+            // Soft drifting mist pockets for atmospheric depth without an animation loop.
             RadialGradient(
-                colors: [.white.opacity(0.10), .clear],
+                colors: [.white.opacity(0.16), .clear],
                 center: .topLeading,
-                startRadius: 20,
-                endRadius: 520
+                startRadius: 30,
+                endRadius: 580
             )
             RadialGradient(
-                colors: [.white.opacity(0.08), .clear],
+                colors: [.white.opacity(0.14), .clear],
                 center: .bottomTrailing,
                 startRadius: 20,
-                endRadius: 560
+                endRadius: 620
+            )
+            RadialGradient(
+                colors: [Color(white: 0.72, opacity: 0.12), .clear],
+                center: .center,
+                startRadius: 40,
+                endRadius: 520
             )
 
-            // Gentle edge vignette keeps focus on the lyrics.
+            // Subtle dark edge vignette keeps white lyrics crisp while leaving the top clock airy.
             RadialGradient(
                 stops: [
-                    .init(color: .clear, location: 0.42),
-                    .init(color: .black.opacity(0.28), location: 1.0)
+                    .init(color: .clear, location: 0.48),
+                    .init(color: .black.opacity(0.24), location: 1.0)
                 ],
                 center: .center,
-                startRadius: 120,
-                endRadius: 900
+                startRadius: 140,
+                endRadius: 960
             )
         }
         .allowsHitTesting(false)

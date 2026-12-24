@@ -104,6 +104,8 @@ final class ArtworkColorSync: ObservableObject {
     private static let blurContext = CIContext(options: [.cacheIntermediates: false])
     static let backdropMaxDimension = 256
     static let backdropBlurRadius = 22.0
+    static let softBackdropMaxDimension = 512
+    static let softBackdropBlurRadius = 9.0
 
     init(monitor: NowPlayingMonitor, settings: AppSettings) {
         self.monitor = monitor
@@ -185,12 +187,14 @@ final class ArtworkColorSync: ObservableObject {
     /// The address comes from the player, so only the web is allowed: URLSession would also read `file:` URLs.
     static func isFetchable(_ url: URL) -> Bool { url.scheme?.lowercased() == "https" }
 
-    /// Downscales to at most 256px on the longest side and applies a clamped Gaussian blur.
-    static func makeBlurredBackdrop(from image: CGImage, radius: Double = backdropBlurRadius) -> CGImage? {
+    /// Downscales to at most `maxDimension` on the longest side and applies a clamped Gaussian blur.
+    static func makeBlurredBackdrop(from image: CGImage,
+                                    maxDimension: Int = backdropMaxDimension,
+                                    radius: Double = backdropBlurRadius) -> CGImage? {
         let sourceWidth = image.width, sourceHeight = image.height
         guard sourceWidth > 0, sourceHeight > 0 else { return nil }
         let longest = CGFloat(max(sourceWidth, sourceHeight))
-        let scale = min(1, CGFloat(backdropMaxDimension) / longest)
+        let scale = min(1, CGFloat(maxDimension) / longest)
         let width = max(1, Int((CGFloat(sourceWidth) * scale).rounded()))
         let height = max(1, Int((CGFloat(sourceHeight) * scale).rounded()))
         guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
@@ -211,7 +215,9 @@ final class ArtworkColorSync: ObservableObject {
         let image = await image(from: artwork)
         let accent = image.flatMap(AccentExtractor.accent(of:))
         let palette = image.flatMap(AccentExtractor.palette(of:))
-        let backdrop = wantBackdrop ? image.flatMap { makeBlurredBackdrop(from: $0) } : nil
+        let backdrop = wantBackdrop ? image.flatMap {
+            makeBlurredBackdrop(from: $0, maxDimension: softBackdropMaxDimension, radius: softBackdropBlurRadius)
+        } : nil
         return (accent, palette, backdrop)
     }
 
